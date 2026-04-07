@@ -1,0 +1,129 @@
+\documentclass[12pt, a4paper]{article}
+
+% --- Page Layout  ---
+\usepackage[top=2.5cm, bottom=2.5cm, left=2.5cm, right=2.5cm]{geometry}
+
+
+\usepackage{graphicx} % Required for inserting images
+\usepackage{biblatex} %Imports biblatex package
+\usepackage{amsmath}
+\addbibresource{bibliography.bib} %Import the bibliography file
+
+\title{Client Selection, Scheduling, and Straggler Mitigation for Federated LoRA}
+\author{CSL Fasilkom UI}
+\date{February 2026}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction}
+
+\subsection{Background}
+
+Federated Learning (FL) has shifted the machine learning paradigm from centralized data processing to a decentralized and privacy-preserving framework. By performing model training locally on the client, FL eliminates the need for raw data transmission from the data source to the central server. This characteristic is particularly advantageous for sectors handling sensitive information, such as healthcare and finance, where data movement is strictly governed by regulations like HIPAA and GDPR.
+
+As Large Language Models (LLMs) have become the dominant architecture for a wide range of natural language processing tasks, the question of how to fine-tune them in a federated setting has grown increasingly important. However, traditional full-parameter fine-tuning of LLMs is computationally expensive due to their enormous number of parameters, often making it inaccessible to resource-constrained edge devices. In a standard FL setting, exchanging full parameter gradients requires a large amount of data transfer, imposing a communication overhead that may exceed the bandwidth capacity of most clients.
+
+To mitigate this, Parameter-Efficient Fine-Tuning (PEFT) methods, specifically Low-Rank Adaptation (LoRA) \cite{LoRA}, have been adopted. Instead of updating all model parameters, LoRA injects trainable low-rank decomposition matrices into the frozen weight matrices, reducing the number of trainable parameters to typically less than 1\% of the total \cite{LoRA}. Federated fine-tuning with LoRA (Federated LoRA) therefore substantially reduces the number of parameters exchanged per round, lowering communication overhead. However, while Federated LoRA resolves the communication bottleneck, it does not eliminate the underlying computational burden on clients: the forward pass during training still traverses the entire frozen model, imposing a heavy computational and memory burden that varies significantly across heterogeneous devices.
+
+
+\subsection{Problem Statement}
+
+The key challenge to the efficiency of Federated LoRA is system heterogeneity. In a real-world network of diverse edge devices, clients differ substantially in computational capability, memory capacity, and network connectivity. Although LoRA reduces the number of trainable parameters, the forward pass during training still requires the device to compute across the entire frozen model architecture. For LLMs with billions of parameters, this imposes a heavy and heterogeneous computational burden that is largely independent of LoRA rank.
+
+This disparity creates the \textit{straggler effect}: slower devices delay the aggregation phase, forcing the central server to wait and leaving faster devices idle. Data heterogeneity, arising from the non-IID nature of client data, further compounds the problem by causing divergent local gradients that require more communication rounds to achieve convergence.
+
+Beyond efficiency, fairness in client selection is also a critical concern. Utility-driven selection strategies tend to repeatedly favor fast, high-utility clients, leaving slower or lower-utility clients underrepresented. This participation imbalance can introduce bias into the global model, as the learned representation disproportionately reflects the data of frequently selected clients. While some existing algorithms acknowledge this tension --- Oort \cite{Oort}, for instance, provides a configurable fairness knob --- no existing work has studied how to balance efficiency and participation fairness specifically in the context of Federated LoRA fine-tuning, where the client population and task dynamics differ substantially from the standard FL settings in which these algorithms were developed and evaluated.
+
+Optimizing client selection and scheduling policies is therefore critical to reducing training time while maintaining participation fairness in Federated LoRA. Prior work has explored deadline-based \cite{FedCS}, tier-based \cite{TiFL}, and utility-based \cite{Oort} client selection strategies. However, these algorithms were designed and evaluated exclusively in standard FL settings with full-model training. In Federated LoRA, only small adapter matrices are uploaded per round, substantially reducing the upload burden relative to full-model FL. Whether their selection policies 
+transfer effectively to Federated LoRA fine-tuning --- where communication costs are substantially reduced, computational heterogeneity is the dominant source of round-time variation, and the fine-tuning loss landscape differs from training from scratch --- remains an open empirical question. Furthermore, no existing work provides a principled mechanism for automatically balancing the efficiency-fairness tradeoff in client selection for this setting, leaving practitioners without guidance on how to configure existing algorithms appropriately.
+
+
+
+\subsection{Research Questions and Objectives}
+
+Based on the identified problems, this research focuses on the straggler problem and participation fairness in Federated LoRA through the lens of client selection and scheduling. The research questions are as follows.
+
+\begin{enumerate}
+    \item How do existing client selection and scheduling strategies --- specifically FedCS, TiFL, and Oort --- perform relative to random client selection in terms of convergence efficiency and participation fairness when applied to Federated LoRA fine-tuning?
+    \item How can a fairness-constrained client selection algorithm, adapted from Oort's utility-based framework, automatically balance the efficiency-fairness tradeoff in Federated LoRA fine-tuning without requiring manual tuning of fairness parameters?
+\end{enumerate}
+
+The objectives of this study are the following.
+
+\begin{enumerate}
+    \item Evaluate the performance of FedCS, TiFL, and Oort as client selection baselines in the context of Federated LoRA fine-tuning, using FedProx as the local optimizer for all strategies to isolate the effect of client selection policy.
+    \item Propose a fairness-constrained client selection algorithm that extends Oort's utility framework with an adaptive participation-debt mechanism, automatically increasing selection probability for underrepresented clients without manual fairness parameter tuning.
+    \item Analyze the performance of the proposed algorithm using metrics including Time-to-Accuracy (TTA), training round duration, and Jain's Fairness Index over client participation frequency, comparing against the baselines established in Objective 1.
+\end{enumerate}
+
+
+\subsection{Scope and Limitations}
+
+This research is conducted with the following scope.
+
+\begin{itemize}
+    \item The experiment is performed on a single-cluster HPC testbed using simulation. Resource heterogeneity is simulated at the system level by configuring network constraints and partitioning GPU computational power to approximate real-world device diversity.
+    \item The task is limited to fine-tuning ModernBERT using LoRA for text classification tasks on three GLUE benchmarks: SST-2, QNLI, and QQP. These tasks were selected because they span a range of classification difficulty and dataset sizes, providing a representative evaluation surface. Although ModernBERT is smaller than full-scale LLMs, it retains the key architectural property relevant to this study: the forward pass cost during LoRA fine-tuning is dominated by the frozen base model, not the adapter matrices. Scaling behavior to larger models is acknowledged as a limitation and left for future work.
+    \item Fairness is evaluated primarily in terms of \textit{participation fairness}, which is defined as the equitability of client selection frequency across rounds, measured by Jain's Fairness Index. Model performance fairness, defined as the variance of per-client evaluation accuracy, is reported as a secondary observation but is not the primary fairness objective of this study.
+    \item The experiment uses a centralized testing scheme on the server. Although federated testing is more common in FL deployments where private test data may not be available on the server, centralized testing is adopted here to ensure unbiased and consistent validation results across all compared strategies.
+\end{itemize}
+
+
+
+\section{Related Works}
+
+\subsection{Federated Learning}
+
+Federated Learning (FL) was introduced by McMahan et al. \cite{FedAvg} as a distributed learning paradigm that enables model training across decentralized devices without requiring raw data to leave the client. The algorithm, Federated Averaging (FedAvg), coordinates a central server to iteratively distribute a global model to a subset of clients, collect their locally computed gradient updates, and aggregate them into an improved global model. This process repeats until the model converges to a target performance.
+
+Two forms of heterogeneity fundamentally distinguish FL from traditional distributed learning. Statistical heterogeneity arises because each client's local dataset reflects its own user behavior, making the data non-identically distributed (non-IID) across clients and causing local gradients to diverge. System heterogeneity arises because clients differ in computational capability, memory, and network bandwidth, causing some clients to complete their local updates far slower than others. FedAvg handles slow clients simply by dropping them, which wastes their computation and can amplify 
+statistical bias by systematically excluding certain client populations \cite{FedProx}.
+
+FedProx \cite{FedProx} addresses both statistical and system heterogeneity by introducing a proximal term $\frac{\mu}{2} \| w - w^t \|^2$ to the local objective, where $w^t$ is the current global model. This regularization constrains the drift of local updates from the global model, allowing clients to perform variable amounts of local work (partial solutions from stragglers are accepted rather than discarded) while preserving convergence guarantees under heterogeneous conditions. In practice, FedProx significantly stabilizes convergence compared to FedAvg in highly heterogeneous settings \cite{FedProx}.
+
+In this work, FedProx serves as the fixed local optimizer for all client selection strategies under evaluation. This design choice is deliberate. By holding the local training procedure constant across all compared strategies, any observed difference in convergence efficiency, round duration, or participation fairness can be attributed to the client selection policy itself rather than to differences in local optimization behavior. FedProx is preferred over FedAvg for this role because its proximal regularization is better suited to the heterogeneous device conditions in our experimental setting, and because its use as a local optimizer is consistent with prior client selection literature \cite{Oort}.
+
+\subsection{Parameter-Efficient Fine-Tuning and Federated LoRA}
+
+Fine-tuning pre-trained Large Language Models (LLMs) for downstream tasks traditionally requires updating all model parameters, which is computationally expensive and prohibitive for resource-constrained devices. Parameter-Efficient Fine-Tuning (PEFT) methods address this by updating only a small subset of parameters while freezing the rest. Among PEFT methods, Low-Rank Adaptation (LoRA) \cite{LoRA} has emerged as the most widely adopted. LoRA injects trainable low-rank decomposition matrices $A \in \mathbb{R}^{r \times k}$ and $B \in \mathbb{R}^{d \times r}$ into each frozen weight matrix $W_0 \in \mathbb{R}^{d \times k}$, approximating the weight update as $\Delta W = BA$. Since the rank $r \ll \min(d, k)$, the number of trainable parameters is reduced to typically less than 1\% of the total model parameters \cite{LoRA}.
+
+Applying LoRA in the FL setting (Federated LoRA) reduces the per-round communication burden, since clients exchange only the small adapter matrices. Several recent works have explored Federated LoRA, addressing aggregation correctness \cite{FedExLoRA}, differential privacy \cite{FFALoRA}, and 
+heterogeneous rank assignment across clients with varying resource constraints \cite{HetLoRA}. However, a consistent observation across this literature is that all of these works use random uniform client sampling. The question of which clients should be selected and how selection should be scheduled to manage stragglers and maintain fairness has received essentially no attention in the Federated LoRA literature.
+
+
+Importantly, while LoRA reduces upload cost, it does not reduce the computational cost of the forward pass through the frozen base model. For large base models, this forward pass remains the dominant and most heterogeneous cost in each training round, varying across clients according to their compute capability rather than their network bandwidth. This structural property of Federated LoRA motivates examining how client selection algorithms, which were developed and tuned for communication-heterogeneous standard FL, behave in this compute-heterogeneous fine-tuning setting.
+
+
+\subsection{Client Selection in Federated Learning}
+
+Recognizing that random client selection leads to inefficient use of the available client pool, a several works have developed increasingly sophisticated selection policies that account for system and statistical heterogeneity.
+
+FedCS \cite{FedCS} was among the first to formulate client selection as an explicit optimization problem. Operating in a Mobile Edge Computing (MEC) environment, FedCS selects the maximum number of clients that can complete their update and upload within a fixed round deadline $T_{\text{round}}$. Its greedy algorithm ranks candidates by their combined compute and upload time, prioritizing those who finish earliest. While FedCS effectively reduces the straggler impact, it ignores data quality entirely, which is a fast client with uninformative data is preferred over a slow client with highly valuable data.
+
+TiFL \cite{TiFL} takes a tier-based approach, grouping clients into tiers according to their training latency profiles and selecting clients exclusively from a single tier per round. By keeping round duration homogeneous within each tier, TiFL avoids the straggler effect without requiring per-round resource estimation. However, its tier assignment is static and does not adapt to changing client conditions, and it similarly does not consider the statistical utility of client data.
+
+Oort \cite{Oort} is the most relevant prior work. It defines client utility as the product of statistical utility (aggregate training loss) and a system penalty that reduces clients score which is observed round time $D(i)$ exceeds a preferred duration $T$:
+\[
+    \text{Util}(i) = \underbrace{|B_i| \sqrt{\frac{1}{|B_i|} 
+    \sum_{k \in B_i} \text{Loss}(k)^2}}_{\text{statistical utility}} \times 
+    \underbrace{\left(\frac{T}{D(i)}\right)^{\mathbf{1}(D(i)>T) \cdot 
+    \alpha}}_{\text{system penalty}}
+\]
+A pacer dynamically adjusts $T$ based on observed statistical utility trends, and an exploration-exploitation strategy with staleness incentives prevents any client from being permanently ignored. Oort significantly outperforms random selection and FedCS across image and language modeling benchmarks.
+
+Importantly, Oort explicitly acknowledges the tension between efficiency and participation fairness. It provides a configurable fairness term that blends utility with a resource-usage fairness signal, controlled by a scalar $f \in [0,1]$. However, Oort leaves the choice of $f$ entirely to the developer, with no principled guidance on what value to use. Its own evaluation shows that $f=0$ (pure efficiency) achieves the best time-to-accuracy but the worst participation equity, while $f=1$ (pure fairness) approaches round-robin selection and loses most of the efficiency gains \cite{Oort}.
+
+PyramidFL \cite{PyramidFL} extends Oort by allowing fast clients to process more local samples within a round and dropping less important model update parameters from slow clients, achieving finer-grained exploitation of both data and system efficiency. Like Oort, it does not address participation fairness explicitly.
+
+Despite this progression, all of the above algorithms share two important limitations in the context of this research. First, they were designed and evaluated exclusively in standard FL settings with full-model training, not fine-tuning. None have been empirically studied in a Federated LoRA setting. Second, none provide a principled and automatic mechanism for balancing efficiency and participation fairness. FedCS and TiFL offer no fairness mechanism at all, while Oort's fairness term requires manual configuration with no guidance for the Federated LoRA context. This research addresses both gaps: it provides the first systematic evaluation of these algorithms in Federated LoRA fine-tuning, and proposes a fairness-constrained extension of Oort's framework that replaces the static fairness knob with an adaptive participation-debt mechanism requiring no manual tuning.
+
+
+
+% ================ BIBLIIOGRPHY ================
+
+\printbibliography %Prints bibliography
+
+\end{document}
+
