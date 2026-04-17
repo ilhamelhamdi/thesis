@@ -6,6 +6,7 @@
 
 \usepackage{graphicx} % Required for inserting images
 \usepackage{amsmath,amssymb}
+\setlength{\marginparwidth}{2cm}
 \usepackage[disable]{todonotes}
 \usepackage[backend=biber]{biblatex} %Imports biblatex package
 \addbibresource{bibliography.bib} %Import the bibliography file
@@ -43,21 +44,35 @@ Optimizing client selection and scheduling policies is therefore critical for re
 
 
 
-\subsection{Research Questions and Objectives}
+\subsection{Research Questions}
 
-Based on the identified problems, this research focuses on the straggler problem and participation fairness in Federated LoRA through the lens of client selection and scheduling. The research questions are as follows.
+This research focuses on client selection and scheduling for Federated LoRA fine-tuning. The research questions are as follows.
 
 \begin{enumerate}
-    \item How do existing resource-based (FedCS), tiering-based (TiFL), and utility-based (Oort) client selection strategies behave under compute-dominant cost structure in Federated LoRA fine-tuning, across varying levels of system heterogeneity and fine-tuning task difficulty, in terms of convergence efficiency, straggler impact, and participation fairness?
-    \item How can a fairness-constrained client selection algorithm, adapted from Oort's utility-based framework, automatically balance the efficiency-fairness tradeoff in Federated LoRA fine-tuning without requiring manual tuning of fairness parameters?
+    \item \textbf{RQ1.} How do existing client selection strategies, specifically FedCS, TiFL, and Oort behave under the compute-dominant cost structure of Federated LoRA fine-tuning, and how do their efficiency and participation fairness characteristics compare to random selection?
+    \item \textbf{RQ2.} Based on the mechanistic findings from RQ1, how can a client selection algorithm be designed to better match the characteristics of Federated LoRA --- along the dimensions of efficiency, participation fairness, or both?
 \end{enumerate}
 
-The objectives of this study are the following.
+\subsection{Hypotheses}
+
+The research questions are grounded in four hypotheses derived from the differences between Federated LoRA and standard FL. Each is stated as a falsifiable empirical claim.
 
 \begin{enumerate}
-    \item Evaluate the performance of FedCS, TiFL, and Oort as client selection baselines in the context of Federated LoRA fine-tuning, using FedProx as the local optimizer for all strategies to isolate the effect of client selection policy.
-    \item Propose a fairness-constrained client selection algorithm that extends Oort's utility framework with an adaptive participation-debt mechanism, automatically increasing selection probability for underrepresented clients without manual fairness parameter tuning.
-    \item Analyze the performance of the proposed algorithm using metrics including Time-to-Accuracy (TTA), training round duration, and Jain's Fairness Index over client participation frequency, comparing against the baselines established in Objective 1.
+    \item[\textbf{H1.}] Federated LoRA converges in substantially fewer rounds than full-model federated training on the same task. This compresses the timeline available for exploration-based selection policies (e.g., Oort's exploration factor decay, TiFL's adaptive tier rebalancing), reducing their effectiveness at achieving diverse participation.
+    \item[\textbf{H2.}] Fine-tuning from a low-loss pre-trained initialization compresses the dynamic range of Oort's statistical utility signal, reducing its ability to discriminate between high and low-utility clients compared to the training-from-scratch regime in which Oort was originally evaluated.
+    \item[\textbf{H3.}] Because compute dominates round time in Federated LoRA, client selection strategies whose selection signal weights round duration (FedCS's deadline filter, TiFL's tiers, Oort's system penalty) will stratify clients primarily by compute speed, producing selection biases that are more strongly correlated with device hardware than in the standard FL setting.
+    \item[\textbf{H4.}] The combined effect of H1--H3 --- fewer rounds, weaker statistical utility signal, and stronger compute-based stratification --- will produce worse participation fairness (lower Jain's Fairness Index over selection frequency) than the levels reported for these algorithms under standard FL.
+\end{enumerate}
+
+\subsection{Objectives}
+
+The objectives of this study are as follow.
+
+\begin{enumerate}
+    \item Systematically evaluate the performance of FedCS, TiFL, and Oort as client selection baselines for Federated LoRA fine-tuning, using FedProx as the fixed local optimizer across all strategies to isolate the effect of selection policy.
+    \item Characterize the internal mechanisms of these strategies under Federated LoRA --- specifically the distribution and discriminative power of Oort's statistical utility signal, the tier shapes produced by TiFL under compute-dominant heterogeneity, and the deadline-violation patterns of FedCS --- to identify which mechanisms transfer from standard FL and which do not.
+    \item Based on the findings from Objectives 1 and 2, design a client selection algorithm targeted at the most significant weakness identified in the analysis, whether in efficiency, participation fairness, or both.
+    \item Evaluate the proposed algorithm against the baselines using Time-to-Accuracy (TTA), round duration, and Jain's Fairness Index over participation frequency, including a sensitivity analysis of any newly introduced parameters.
 \end{enumerate}
 
 
