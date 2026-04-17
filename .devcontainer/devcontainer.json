@@ -1,0 +1,42 @@
+{
+  "name": "thesis-overleaf-devcontainer",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "remoteUser": "vscode",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "James-Yu.latex-workshop"
+      ],
+      "settings": {
+        "latex-workshop.latex.autoBuild.run": "never",
+        "latex-workshop.latex.recipes": [
+          {
+            "name": "latexmk (pdf)",
+            "tools": [
+              "latexmk"
+            ]
+          }
+        ],
+        "latex-workshop.latex.tools": [
+          {
+            "name": "latexmk",
+            "command": "latexmk",
+            "args": [
+              "-synctex=1",
+              "-interaction=nonstopmode",
+              "-file-line-error",
+              "-pdf",
+              "-outdir=%DIR%",
+              "%DOC%"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "postCreateCommand": "latexmk -v && pdflatex --version | head -n 1",
+  "workspaceFolder": "/workspaces/thesis-overleaf"
+}
