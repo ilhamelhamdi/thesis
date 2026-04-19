@@ -29,7 +29,7 @@
               "-interaction=nonstopmode",
               "-file-line-error",
               "-pdf",
-              "-outdir=%DIR%",
+              "-outdir=%DIR%/build",
               "%DOC%"
             ]
           }
