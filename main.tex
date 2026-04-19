@@ -146,6 +146,62 @@ These three algorithms --- FedCS, TiFL, and Oort --- are selected as baselines b
 Despite this progression, all three algorithms share two important limitations in the context of this research. First, they were designed and evaluated exclusively in standard FL settings with full-model training, not fine-tuning. None have been empirically studied in a Federated LoRA setting. Second, only Oort provides any fairness mechanism, and that mechanism requires manual configuration with no adaptation to problem dynamics. This research addresses both gaps.
 
 
+\section{Research Methodology}
+
+\subsection{Research Workflow}
+% TODO: insert Alur Penelitian diagram here.
+% The workflow follows five stages:
+%   (1) literature review and baseline identification,
+%   (2) experimental setup and heterogeneity simulation design,
+%   (3) baseline benchmark (Groups 1--3, answering RQ1),
+%   (4) analysis and algorithm design (answering RQ2), and
+%   (5) algorithm evaluation (Group 4).
+
+% [DIAGRAM PLACEHOLDER]
+
+\subsection{Federated Learning Setup}
+
+All experiments follow the standard synchronous federated learning protocol. A central server coordinates training across $N = 100$ clients. At each round $t$, the server selects $K = 10$ clients according to the selection strategy under evaluation, distributes the current global model to the selected clients, and collects their local updates. The global model is then updated by weighted averaging of the received updates, proportional to each client's number of training samples. This process repeats for $R = 100$ rounds or until the model converges to the target accuracy, whichever comes first.
+
+The local optimizer is FedProx \cite{FedProx} across all strategies and all experimental groups. This is a deliberate design choice: holding the local optimizer fixed ensures that performance differences between strategies can be attributed to the selection policy rather than to optimization dynamics. FedProx adds a proximal regularization term $\frac{\mu}{2} \| w - w^t \|^2$ to the local objective, which prevents local updates from drifting too far from the global model. The proximal coefficient $\mu$ is set to $0.01$ following the recommended default \cite{FedProx}.
+
+Each client trains for $E = 1$ local epoch per round, which is the standard practice for cross-device FL \cite{FedAvg}. The batch size is 32. The learning rate follows a cosine decay schedule from $5 \times 10^{-4}$ to $1 \times 10^{-5}$ across the training run. The number of clients selected per round, $K = 10$, corresponds to a participation fraction of 10\% of the client pool.
+
+A preliminary centralized training run (all data, one node) is conducted for each task before the federated experiments. This establishes the upper-bound accuracy for that task, which is used as the reference point for defining the time-to-accuracy target (90\% of the centralized accuracy) in all experimental groups.
+
+
+\subsection{Heterogeneity Simulation}
+
+Each client is assigned a device profile that captures its compute capability and network conditions. Profiles are generated once before experiments begin, assigned to clients by partition ID, and held fixed across all experimental groups so that results are comparable across strategies.
+
+\subsubsection{Computational Delay Simulation}
+
+Compute heterogeneity is simulated by injecting a per-round sleep delay into each client after completing its local training. The delay makes slower clients take longer to finish, mimicking real-world hardware diversity.
+
+The delay distribution is derived from the FedScale dataset \cite{Oort}, which provides per-sample computation latency traces (in milliseconds per sample) collected from the AI-Benchmark dataset across a wide range of real mobile and edge devices. Rather than using the raw latency values directly --- which would not correspond to the actual forward-backward pass time of ModernBERT on our hardware --- we use the FedScale trace only to determine the \textit{relative} distribution of client speeds.
+
+Concretely, for each client $i$, the simulated compute time is:
+\[
+    t^{\text{compute}}_i = t^{\text{actual}} \cdot \frac{\tau_i}{\tau_{\min}}
+\]
+where $\tau_i$ is the raw FedScale latency for client $i$'s assigned device profile, $\tau_{\min}$ is the minimum value in the full FedScale trace, and $t^{\text{actual}}$ is the measured wall-clock time for one training step of ModernBERT + LoRA on our DGX-A100 testbed for the specific task. This calibration ensures that the fastest simulated client matches the real hardware, while slower clients are scaled proportionally. The $t^{\text{actual}}$ value is measured separately for each task (SST-2, QNLI, QQP) using a dedicated profiling script before experiments begin.
+
+\subsubsection{Network Delay Simulation}
+
+Network heterogeneity is simulated using ToxiProxy, a network fault injection tool, configured with per-client traffic shaping rules before each experiment run. Each client connects to the server through its own ToxiProxy instance, which enforces the client's assigned upload bandwidth, download bandwidth, latency, and jitter.
+
+The network profiles are derived from the MobiPerf dataset, a large-scale measurement study of mobile network conditions. We extract four fields from the trace: upload rate (kbps), download rate (kbps), round-trip latency (ms), and jitter (ms).
+
+To reflect real-world correlation between device quality and network quality, profiles are generated with a controllable correlation parameter $\rho \in [0, 1]$. When $\rho = 0$, compute and network profiles are sampled independently. When $\rho > 0$, a proportion $\rho$ of clients receive correlated profiles: a client assigned a fast compute profile is also assigned a good network profile, and vice versa. The value of $\rho$ differs across experimental groups and is described in Section~\ref{sec:experimental_scenarios}.
+
+The effective round-trip communication time for client $i$ to receive the global model and upload its LoRA adapter update is estimated as:
+\[
+    t^{\text{comm}}_i = \frac{S_{\text{model}}}{\text{dl}_i} + \frac{S_{\text{adapter}}}{\text{ul}_i} + \ell_i
+\]
+where $S_{\text{model}}$ is the size of the global model download (approximately 600 MB for ModernBERT-base), $S_{\text{adapter}}$ is the size of the LoRA adapter upload (approximately 2.4 MB for rank $r = 8$ on two attention modules), $\text{dl}_i$ and $\text{ul}_i$ are the assigned bandwidth rates, and $\ell_i$ is the round-trip latency. With typical mobile network bandwidth (1--10 Mbps upload), the adapter upload time is on the order of seconds to tens of seconds, while the model download is on the order of minutes. \textit{This contrast illustrates the compute-dominant regime that motivates this research}: under typical conditions the compute time (hundreds of seconds for slow clients) dwarfs the adapter communication cost, while the model download remains a fixed overhead shared across strategies.
+
+
+
 % ================ BIBLIIOGRPHY ================
 
 \printbibliography %Prints bibliography
