@@ -165,42 +165,165 @@ All experiments follow the standard synchronous federated learning protocol. A c
 
 The local optimizer is FedProx \cite{FedProx} across all strategies and all experimental groups. This is a deliberate design choice: holding the local optimizer fixed ensures that performance differences between strategies can be attributed to the selection policy rather than to optimization dynamics. FedProx adds a proximal regularization term $\frac{\mu}{2} \| w - w^t \|^2$ to the local objective, which prevents local updates from drifting too far from the global model. The proximal coefficient $\mu$ is set to $0.01$ following the recommended default \cite{FedProx}.
 
-Each client trains for $E = 1$ local epoch per round, which is the standard practice for cross-device FL \cite{FedAvg}. The batch size is 32. The learning rate follows a cosine decay schedule from $5 \times 10^{-4}$ to $1 \times 10^{-5}$ across the training run. The number of clients selected per round, $K = 10$, corresponds to a participation fraction of 10\% of the client pool.
+Each client trains for $E = 1$ local epoch per round, which is the standard practice for cross-device FL \cite{FedAvg}. The batch size is 32. The learning rate follows a cosine decay schedule from $5 \times 10^{-4}$ to $1 \times 10^{-5}$ across the training round. The number of clients selected per round, $K = 10$, corresponds to a participation fraction of 10\% of the client pool.
 
 A preliminary centralized training run (all data, one node) is conducted for each task before the federated experiments. This establishes the upper-bound accuracy for that task, which is used as the reference point for defining the time-to-accuracy target (90\% of the centralized accuracy) in all experimental groups.
 
 
 \subsection{Heterogeneity Simulation}
 
-Each client is assigned a device profile that captures its compute capability and network conditions. Profiles are generated once before experiments begin, assigned to clients by partition ID, and held fixed across all experimental groups so that results are comparable across strategies.
+Each client is assigned a device profile that captures its compute capability and network conditions. Profiles are generated once before experiments begin, assigned to clients by partition ID, and kept fixed across all experimental groups so that results are comparable across strategies.
 
 \subsubsection{Computational Delay Simulation}
 
-Compute heterogeneity is simulated by injecting a per-round sleep delay into each client after completing its local training. The delay makes slower clients take longer to finish, mimicking real-world hardware diversity.
-
-The delay distribution is derived from the FedScale dataset \cite{Oort}, which provides per-sample computation latency traces (in milliseconds per sample) collected from the AI-Benchmark dataset across a wide range of real mobile and edge devices. Rather than using the raw latency values directly --- which would not correspond to the actual forward-backward pass time of ModernBERT on our hardware --- we use the FedScale trace only to determine the \textit{relative} distribution of client speeds.
-
-Concretely, for each client $i$, the simulated compute time is:
+Compute heterogeneity is simulated by injecting a sleep delay into each client after completing its local training round. The compute speed distribution is derived from the AI Benchmark dataset \cite{AIBenchmark}, which provides per-sample computation latency values (ms/sample) collected from real mobile and edge devices. Rather than using these raw values as absolute training times, we use them only to capture the \textit{relative} distribution of hardware speeds across clients. For each client $i$, the simulated compute time is:
 \[
     t^{\text{compute}}_i = t^{\text{actual}} \cdot \frac{\tau_i}{\tau_{\min}}
 \]
-where $\tau_i$ is the raw FedScale latency for client $i$'s assigned device profile, $\tau_{\min}$ is the minimum value in the full FedScale trace, and $t^{\text{actual}}$ is the measured wall-clock time for one training step of ModernBERT + LoRA on our DGX-A100 testbed for the specific task. This calibration ensures that the fastest simulated client matches the real hardware, while slower clients are scaled proportionally. The $t^{\text{actual}}$ value is measured separately for each task (SST-2, QNLI, QQP) using a dedicated profiling script before experiments begin.
+where $\tau_i$ is the AI Benchmark latency value assigned to client $i$, $\tau_{\min}$ is the minimum value in the full AI Benchmark trace, and $t^{\text{actual}}$ is the measured wall-clock time for one training step of our model on our testbed for the specific task.
+
+Two properties of this formula are worth noting. First, the fastest simulated client always takes exactly $t^{\text{actual}}$ seconds, anchoring the simulation to our real hardware capability. Second, the \textit{relative} heterogeneity ratio between any two clients is always same, $\tau_i / \tau_j$, and fully preserved from the trace. The $t^{\text{actual}}$ value is measured separately for each task before experiments begin using a dedicated profiling script.
 
 \subsubsection{Network Delay Simulation}
 
-Network heterogeneity is simulated using ToxiProxy, a network fault injection tool, configured with per-client traffic shaping rules before each experiment run. Each client connects to the server through its own ToxiProxy instance, which enforces the client's assigned upload bandwidth, download bandwidth, latency, and jitter.
+Network heterogeneity is simulated using ToxiProxy, a network fault injection tool. Each client connects to the server through its own ToxiProxy proxy, which shapes traffic according to the client's assigned upload bandwidth, download bandwidth, round-trip latency, and jitter.
 
-The network profiles are derived from the MobiPerf dataset, a large-scale measurement study of mobile network conditions. We extract four fields from the trace: upload rate (kbps), download rate (kbps), round-trip latency (ms), and jitter (ms).
+Network profiles are derived from the MobiPerf dataset, a large-scale study of real-world mobile network conditions \cite{MobiPerf}. Four fields are extracted from each trace record: download rate (kbps), upload rate (kbps), round-trip latency (ms), and jitter (ms).
 
-To reflect real-world correlation between device quality and network quality, profiles are generated with a controllable correlation parameter $\rho \in [0, 1]$. When $\rho = 0$, compute and network profiles are sampled independently. When $\rho > 0$, a proportion $\rho$ of clients receive correlated profiles: a client assigned a fast compute profile is also assigned a good network profile, and vice versa. The value of $\rho$ differs across experimental groups and is described in Section~\ref{sec:experimental_scenarios}.
-
-The effective round-trip communication time for client $i$ to receive the global model and upload its LoRA adapter update is estimated as:
+In Federated LoRA, the base model is loaded on the client once at initialization and kept frozen throughout training. Each subsequent round exchanges only the LoRA adapter weights in both directions. The per-round communication time for client $i$ is therefore:
 \[
-    t^{\text{comm}}_i = \frac{S_{\text{model}}}{\text{dl}_i} + \frac{S_{\text{adapter}}}{\text{ul}_i} + \ell_i
+    t^{\text{comm}}_i = \frac{S_{\text{adapter}}}{\text{dl}_i} + \frac{S_{\text{adapter}}}{\text{ul}_i} + \ell_i
 \]
-where $S_{\text{model}}$ is the size of the global model download (approximately 600 MB for ModernBERT-base), $S_{\text{adapter}}$ is the size of the LoRA adapter upload (approximately 2.4 MB for rank $r = 8$ on two attention modules), $\text{dl}_i$ and $\text{ul}_i$ are the assigned bandwidth rates, and $\ell_i$ is the round-trip latency. With typical mobile network bandwidth (1--10 Mbps upload), the adapter upload time is on the order of seconds to tens of seconds, while the model download is on the order of minutes. \textit{This contrast illustrates the compute-dominant regime that motivates this research}: under typical conditions the compute time (hundreds of seconds for slow clients) dwarfs the adapter communication cost, while the model download remains a fixed overhead shared across strategies.
+where $S_{\text{adapter}}$ is the adapter size in bits, $\text{dl}_i$ and $\text{ul}_i$ are the client's assigned download and upload bandwidth, and $\ell_i$ is the round-trip latency. \todo{adjust the example that support argument, especially for Llama 3.2 1B model addition. We may need to make this more concise} This is distinct from standard FL, where the full model is exchanged every round. With a LoRA adapter of rank $r = 8$ applied to two attention projection matrices per layer, the adapter size is approximately 12 MB (float32), compared to roughly 600 MB for the full ModernBERT-base model. Under typical mobile upload bandwidth of 1--10 Mbps, adapter upload takes on the order of 10--100 seconds --- substantially smaller than the compute time for slow clients, which can reach hundreds of seconds. This contrast illustrates the compute-dominant regime that motivates this research.
+
+To study the effect of compute-network correlation on selection bias, profiles are generated with a tunable correlation parameter. A fraction $\rho$ of clients receive correlated profiles: a client assigned a fast compute profile also receives a good network profile, and vice versa. The remaining fraction $(1-\rho)$ receive independently sampled compute and network profiles. The value of $\rho$ is set per experimental group and described in Section~\ref{sec:experimental_scenarios}.
 
 
+\subsection{Dataset, Model, and PEFT Configuration}
+
+\subsubsection{Tasks and Datasets}
+
+Three tasks are used across the experiments, each with a distinct data partitioning strategy. The combination is chosen deliberately: the tasks differ not only in difficulty and convergence speed, but also in the \emph{type} of statistical heterogeneity they induce among clients, providing a broader test of strategy behaviour than varying data heterogeneity degree alone would.  Table~\ref{tab:datasets} summarises the key properties.
+
+\begin{table}[h]
+\centering
+\caption{Datasets used in this study.}
+\label{tab:datasets}
+\begin{tabular}{llccccl}
+\hline
+Task     & Source       & Train    & Val   & Classes & Metric   & Model         \\
+\hline
+BoolQ    & SuperGLUE    & 9,427    & 3,270 & 2       & Accuracy & ModernBERT    \\
+MultiRC  & SuperGLUE    & 27,243   & 4,848 & 2       & F1       & ModernBERT    \\
+MedMCQA  & Pal et al.\ \cite{MedMCQA} & 182,822 & 4,183 & 4 & Accuracy & Llama 3.2 1B  \\
+\hline
+\end{tabular}
+\end{table}
+
+\paragraph{BoolQ.}
+BoolQ \cite{BoolQ} is a boolean question-answering task from SuperGLUE. Each example consists of a Wikipedia passage and a yes/no question about it and the model must predict \texttt{true} or \texttt{false}. The input is formed by concatenating the passage and the question with a \texttt{[SEP]} token, which is then fed to a binary classification head on top of ModernBERT.  BoolQ requires reading comprehension and implicit reasoning.  It serves as the \emph{primary benchmark task} for Groups~1 and~2.
+
+\paragraph{MultiRC.}
+MultiRC \cite{MultiRC} is a multi-sentence reading comprehension task from SuperGLUE.  The dataset consists of 455 passages drawn from seven genres (news, fiction, historical text, science, etc.), each accompanied by a set of questions and answer candidates.  Each training example is a triple (paragraph, question, answer candidate) labelled as correct (\texttt{1}) or incorrect (\texttt{0}), making it a binary classification task per candidate.  The input is formed by concatenating the full paragraph, the question, and the answer candidate. The primary evaluation metric is answer-level F1 (F1$_{\text{a}}$), which averages the F1 score of each question across all its answer candidates \todo{is this correct? if so, is this metrics suitable with FL?}.  MultiRC serves as the \emph{task-generalization benchmark} in Group~3.  Compared to BoolQ, it requires multi-sentence reasoning, has a larger training set, and converges more slowly. With this characteristics, MultiRC provides the longer timeline needed to test whether strategy rankings are stable across different fine-tuning dynamics.
+
+\paragraph{MedMCQA.}
+MedMCQA \cite{MedMCQA} is a large-scale medical multiple-choice QA dataset drawn from AIIMS and NEET-PG entrance examinations.  Each example consists of a question and four answer options (A--D) and the model must select the correct option, making it a 4-class classification task. The dataset covers 19 medical subject areas including Anatomy, Pharmacology, Surgery, Pathology, and Psychiatry, with a total of approximately 182k training questions.  MedMCQA is used for the optional \emph{decoder model extension} in Group~4.  It is paired with Llama~3.2~1B, which is prompted to generate the answer letter (A, B, C, or D) from the question and four options formatted as a multiple-choice prompt.  Accuracy on the validation set is the evaluation metric.
+
+
+\subsubsection{Data Partitioning}
+
+Each task uses a distinct partitioning strategy matched to its data structure.  Table~\ref{tab:partitioning} summarises the approach for each task. In all cases, the validation split is distributed uniformly across clients (IID) to ensure consistent local evaluation regardless of the partition strategy.
+
+\begin{table}[h]
+\centering
+\caption{Data partitioning strategies per task.}
+\label{tab:partitioning}
+\begin{tabular}{llll}
+\hline
+Task    & Strategy                  & Heterogeneity type    & $P_i(\cdot)$ affected \\
+\hline
+BoolQ   & Dirichlet $\alpha = 0.5$  & Label skew            & $P_i(y)$              \\
+MultiRC & By paragraph/genre        & Feature skew          & $P_i(x \mid y)$       \\
+MedMCQA & By medical subject        & Feature skew          & $P_i(x \mid y)$       \\
+\hline
+\end{tabular}
+\end{table}
+
+
+\paragraph{BoolQ --- Dirichlet label partitioning.}
+BoolQ has binary labels (yes/no), so standard Dirichlet partitioning \cite{DirichletFL} on the label column is applied with concentration parameter $\alpha = 0.5$.  Lower $\alpha$ concentrates the label
+distribution more strongly on individual clients. $\alpha = 0.5$ is the most commonly used value in FL benchmarks and produces a moderately skewed distribution where most clients hold predominantly one label class but not exclusively so.  The partition seed is fixed at 42 for reproducibility.  In Group~2 (statistical heterogeneity sensitivity), $\alpha$ is varied across $\{0.1, 0.5, \infty\}$ (where $\alpha \to \infty$ corresponds to IID) to directly test H2.
+
+\paragraph{MultiRC --- partition by paragraph.}
+For MultiRC, we use passage-based partitioning to induce content-domain heterogeneity that is naturally present in the data rather than artificially imposed.  Each client is assigned approximately 4--5 paragraphs and all the question--answer pairs associated with them.  Because passages vary in length and question count, the number of training examples per client varies accordingly, introducing realistic data-quantity heterogeneity alongside domain heterogeneity. 
+
+\paragraph{MedMCQA --- partition by medical subject.}
+We distribute MedMCQA's 19 subject categories across 100 clients by assigning each client one or two subjects, with larger subjects split across multiple clients to equalise data volumes. This gives strong statistical heterogeneity, such that a client assigned Anatomy questions has no overlap with a client assigned Surgery or Psychiatry questions. With this, cross-client label and vocabulary distributions diverge substantially.  The subject assignment seed is fixed at 42.
+
+
+\subsubsection{Base Model and LoRA Configuration}
+
+\paragraph{ModernBERT.}
+The encoder model is \texttt{ModernBERT-base} \cite{ModernBERT} (\texttt{answerdotai/ModernBERT-base}), a 149M-parameter encoder-only transformer with rotary positional embeddings and flash attention. LoRA adapters are applied to the combined QKV projection (\texttt{Wqkv}) and the output projection (\texttt{attn.Wo}) of each transformer layer.
+
+\paragraph{Llama 3.2 1B (optional).}
+The decoder model is \texttt{meta-llama/Llama-3.2-1B}, a 1B-parameter causal language model. LoRA adapters are applied to the query and value projections (\texttt{q\_proj}, \texttt{v\_proj}) of each attention layer, following standard practice for fine-tuning Llama-family models.
+
+\paragraph{Shared LoRA configuration.}
+
+\begin{table}[h]
+\centering
+\caption{LoRA hyperparameters used in all experiments.}
+\label{tab:lora_config}
+\begin{tabular}{lll}
+\hline
+Parameter        & ModernBERT-base        & Llama 3.2 1B              \\
+\hline
+Rank $r$         & 8                      & 16                         \\
+Scaling $\alpha$ & 16                     & 32                        \\
+Dropout          & 0.05                   & 0.05                      \\
+Target modules   & \texttt{Wqkv, attn.Wo} & \texttt{q\_proj, v\_proj} \\
+\hline
+\end{tabular}
+\end{table}
+
+% Rank $r = 8$ is selected based on a preliminary centralized rank sweep ($r \in \{2, 4, 8, 16\}$) on QNLI, keeping the rank that achieves the best accuracy-to-parameter tradeoff. The same rank is used for all federated experiments.
+
+\todo{add justification for each LoRA config}
+
+\subsection{Experimental Scenarios}
+\label{sec:experimental_scenarios}
+
+% TODO: experimental scenarios explanation and table here.
+
+\subsection{Evaluation Metrics}
+
+Four primary metrics are used to compare strategies. All metrics are computed from the server's view of the global model and the aggregated client participation record.
+
+\begin{itemize}
+    \item \textbf{Wall-clock Time-to-Accuracy (TTA).} The cumulative wall-clock time from the start of training until the global model first reaches the target accuracy (90\% of the centralized accuracy for that task). Wall-clock time per round is the maximum client duration.
+
+    \item \textbf{Round-to-Accuracy (RTA).} The number of communication rounds to first reach the target accuracy. Reported alongside TTA to separate round efficiency (gradient quality) from time efficiency (hardware speed effects).
+
+    \item \textbf{Final accuracy.} The global model accuracy on the full validation set at the last round of training.
+
+    \item \textbf{Jain's Fairness Index (JFI).} Computed over the cumulative participation count distribution across all $N = 100$ clients at the end of training:
+    \[
+        \text{JFI} = \frac{\left(\sum_{i=1}^{N} x_i\right)^2}{N \cdot \sum_{i=1}^{N} x_i^2}
+    \]
+    where $x_i$ is the number of rounds in which client $i$ was selected. A value of 1.0 indicates perfectly uniform participation; lower values indicate more concentrated selection.
+\end{itemize}
+
+In addition to the primary metrics, per-client and per-round measurements (training loss, round duration breakdown, strategy-internal signals such as Oort utility scores) are measured for deeper analysis of H1--H3. These metrics logs are not primary evaluation metrics but are used to explain and interpret the primary results.
+
+
+\subsection{Implementation and Testbed}
+
+\textbf{Hardware.} All experiments are run on the DGX-A100 cluster at [Institution], which provides eight NVIDIA A100 80GB GPUs. Federated learning simulations use 1--2 A100 GPUs, with all 100 client processes running on the same machine and sharing GPU resources across simulated clients.
+
+\textbf{Software.} The federated learning framework is Flower \cite{Flower} running in simulation mode with Apptainer containers. The deep learning stack uses PyTorch, with model and data management handled by the HuggingFace \texttt{transformers}, \texttt{peft}, and \texttt{datasets} libraries. Network heterogeneity is enforced by ToxiProxy. Experiment metrics are logged to Weights \& Biases (W\&B). Configuration is managed with Hydra and OmegaConf.
+
+\textbf{Reproducibility.} Device profile generation, data partitioning, and strategy initialization all use fixed random seeds (default seed = 42). Three independent seeds per run are used for reporting variance. The full code is available at \url{https://github.com/ilhamelhamdi/u-flora}.
 
 % ================ BIBLIIOGRPHY ================
 
