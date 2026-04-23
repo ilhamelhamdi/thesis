@@ -1,11 +1,11 @@
 @misc{Flower,
-      title={Flower: A Friendly Federated Learning Research Framework}, 
-      author={Daniel J. Beutel and Taner Topal and Akhil Mathur and Xinchi Qiu and Javier Fernandez-Marques and Yan Gao and Lorenzo Sani and Kwing Hei Li and Titouan Parcollet and Pedro Porto Buarque de Gusmão and Nicholas D. Lane},
-      year={2022},
-      eprint={2007.14390},
-      archivePrefix={arXiv},
-      primaryClass={cs.LG},
-      url={https://arxiv.org/abs/2007.14390}, 
+  title         = {Flower: A Friendly Federated Learning Research Framework},
+  author        = {Daniel J. Beutel and Taner Topal and Akhil Mathur and Xinchi Qiu and Javier Fernandez-Marques and Yan Gao and Lorenzo Sani and Kwing Hei Li and Titouan Parcollet and Pedro Porto Buarque de Gusmão and Nicholas D. Lane},
+  year          = {2022},
+  eprint        = {2007.14390},
+  archiveprefix = {arXiv},
+  primaryclass  = {cs.LG},
+  url           = {https://arxiv.org/abs/2007.14390}
 }
 
 @inproceedings{FedAvg,
@@ -145,7 +145,6 @@
   url            = {https://www.mdpi.com/1424-8220/25/21/6538},
   pubmedid       = {41228760},
   issn           = {1424-8220},
-  abstract       = {Federated learning (FL) enables privacy-preserving adaptation of large language models (LLMs) across distributed clients. However, deploying FL in edge environments remains challenging because of the high communication overhead of full-model updates. Recent advances in parameter-efficient fine-tuning (PEFT), particularly low-rank adaptation (LoRA), have substantially reduced update sizes by injecting lightweight trainable matrices into pretrained transformers, thereby making FL with LLMs more feasible. In this paper, we propose LoRaC-GA, a communication-aware optimization framework that dynamically determines the optimal number of clients to participate in each round under a fixed bandwidth constraint. We formulated a max-min objective to jointly maximize the model accuracy and communication efficiency and solved the resulting non-convex problem using a genetic algorithm (GA). To further reduce the overhead, we integrated a structured peer-to-peer collaboration protocol with log2K complexity, enabling scalable communication without full connectivity. The simulation results demonstrate that LoRaC-GA adaptively selects the optimal client count, achieving competitive accuracy while significantly reducing the communication cost. The proposed framework is well-suited for bandwidth-constrained edge deployments involving large-scale LLMs.},
   doi            = {10.3390/s25216538}
 }
 
