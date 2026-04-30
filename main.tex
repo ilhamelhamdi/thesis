@@ -7,7 +7,7 @@
 \usepackage{graphicx} % Required for inserting images
 \usepackage{amsmath,amssymb}
 \setlength{\marginparwidth}{2cm}
-\usepackage[disable]{todonotes}
+\usepackage[enable]{todonotes}
 \usepackage[backend=biber]{biblatex} %Imports biblatex package
 \addbibresource{bibliography.bib} %Import the bibliography file
 
@@ -23,19 +23,19 @@
 
 \subsection{Background}
 
-The deployment of large pre-trained foundation models has increased the need for domain-specific adaptation on private data. Hospitals fine-tune models on clinical notes, enterprises adapt them to proprietary documents, and mobile keyboards personalize to individual users. These use cases share a common constraint: the data cannot leave its source. Federated Learning (FL) \cite{FedAvg} is a natural fit. By keeping raw data on-device and exchanging only model updates, FL enables collaborative training across institutions and devices while satisfying privacy regulations such as HIPAA and GDPR.
+The deployment of large pre-trained foundation models has increased the need for domain-specific adaptation on private data. Hospitals fine-tune models on clinical notes, enterprises adapt them to proprietary documents, and mobile keyboards personalize to individual users. These use cases share a common constraint: the data cannot leave its source. Federated Learning (FL) \cite{FedAvg} is a natural fit for these use cases. By keeping raw data on-device and exchanging only model updates, FL enables collaborative training across institutions and devices while satisfying privacy regulations such as HIPAA and GDPR.
 
 However, full-parameter fine-tuning of foundation models is too expensive for federated use, especially in cross-device settings. Models with hundreds of millions to billions of parameters impose both a computational burden that exceeds the capacity of typical edge devices and a per-round communication cost that exceeds typical network bandwidth. Parameter-Efficient Fine-Tuning (PEFT) methods address both concerns. Among PEFT methods, Low-Rank Adaptation (LoRA) \cite{LoRA} has become the most widely used. LoRA freezes the base model and injects trainable low-rank matrices $A \in \mathbb{R}^{r \times k}$ and $B \in \mathbb{R}^{d \times r}$ into each weight matrix, approximating the weight update as $\Delta W = BA$. Because $r \ll \min(d, k)$, the trainable parameter count is typically less than 1\% of the base model \cite{LoRA}.
 
-Federated fine-tuning with LoRA (Federated LoRA) benefits from this efficiency. Clients exchange only the small adapter matrices, reducing the per-round communication payload by orders of magnitude compared to full-parameter training \cite{FedQuad2025, FedPipe2024}. This changes the cost profile of each training round. The communication cost overhead is substantially reduced relative 
-to full-model training, typically by 1000x. Yet the computational burden on clients is \textit{not} reduced in the same way. Each client's forward and backward pass still goes through the entire frozen base model, and the memory footprint during training remains large. As a result, computation becomes a dominant source of round-time variation in Federated LoRA, and the distribution of that variation across clients is determined mainly by device hardware. The exact balance depends on base model size, LoRA rank, and network conditions \cite{FLASC2024, AdaptiveFedLoRA2025}.
+Federated fine-tuning with LoRA (Federated LoRA) benefits from this efficiency. Clients exchange only the small adapter matrices, reducing the per-round communication payload by orders of magnitude compared to full-parameter training \cite{FedQuad2025, FedPipe2024}. This changes the cost composition of each training round. The communication cost overhead is substantially reduced relative to full-model training, typically by 1000x. Yet the computational burden on clients is \textit{not} reduced in the same way. Each client's forward and backward pass still goes through the entire frozen base model, and the memory footprint during training remains large. As a result, computation may becomes a dominant source of round-time variation in Federated LoRA, and the distribution of that variation across clients is determined mainly by device hardware. The exact balance depends on base model size, LoRA rank, and network conditions \cite{FLASC2024, AdaptiveFedLoRA2025}.
 
-This shift in cost structure is the starting point for this research. Client selection algorithms in standard FL were designed under the assumption that communication drives round duration. Whether those algorithms remain well-calibrated when computation becomes the dominant source of delay is the open question this thesis addresses.
+This shift in cost composition is the starting point for this research. Client selection algorithms in standard FL were designed under the assumption that communication drives round duration. Whether those algorithms remain well-calibrated when computation becomes the dominant source of delay is the open question this thesis addresses.
 
+\todo{Review the research motivation. Consider also adding the observation on LoRA convergence rate that typically faster compared to full training}
 
 \subsection{Problem Statement}
 
-Despite the rapid growth of the Federated LoRA literature, client selection has been largely overlooked. Most existing Federated LoRA methods use random uniform sampling \cite{FedExLoRA,FFALoRA,HetLoRA,FlexLoRA,FedSALoRA}. Meanwhile, client selection algorithms --- FedCS \cite{FedCS}, TiFL \cite{TiFL}, Oort \cite{Oort} --- have been developed entirely under standard FL settings with full-model training. To the best of our knowledge, no existing work has studied whether these strategies remain well-calibrated under Federated LoRA, and no existing work provides a principled mechanism for managing the efficiency--fairness tradeoff in this setting.
+Despite the rapid growth of the Federated LoRA literature, client selection has been largely overlooked in this setting. Most existing Federated LoRA methods use random uniform sampling \cite{FedExLoRA,FFALoRA,HetLoRA,FlexLoRA,FedSALoRA}. Meanwhile, client selection algorithms --- FedCS \cite{FedCS}, TiFL \cite{TiFL}, Oort \cite{Oort} --- have been fully developed under standard FL settings with full-model training. To the best of our knowledge, no existing work has studied whether these strategies remain well-calibrated under Federated LoRA, and no existing work provides a principled mechanism for managing the efficiency--fairness tradeoff in this setting.
 
 This gap matters because Federated LoRA changes the conditions under which client selection operates. When computation is the main source of round-time variation, strategies calibrated for communication-heavy rounds may mis-rank clients --- for example, penalizing a client for slow upload speed that is no longer a significant part of round time. The utility signal used by Oort (local training loss) is also likely weaker under fine-tuning, because fine-tuning starts from a low-loss pre-trained initialization where gradient diversity across clients is already narrow \cite{MetaFLPretrain2023, NeyshaburTransfer2020}. At the same time, fine-tuning converges in far fewer rounds than training from scratch, leaving less time for exploration-based strategies to rebalance participation. These conditions combine to create a fairness concern: participation may become concentrated among fast-device clients. In real cross-device deployments, device compute speed correlates with user socioeconomic status and geographic location, so biased selection means the resulting model is trained disproportionately on data from users with faster hardware.
 
@@ -59,7 +59,7 @@ This research focuses on client selection and scheduling for Federated LoRA fine
 
 \subsection{Hypotheses}
 
-The research questions are grounded in four hypotheses derived from the differences between Federated LoRA and standard FL. Each is stated as a falsifiable empirical claim.
+The research questions are grounded in three hypotheses derived from the differences between Federated LoRA and standard FL. Each is stated as a falsifiable empirical claim.
 
 \begin{enumerate}
     \item[\textbf{H1.}] Federated LoRA converges in substantially fewer rounds than full-model federated training on the same task. This compresses the timeline available for selection policies that rely on exploration, reducing their effectiveness at achieving diverse participation.
@@ -89,7 +89,7 @@ This research is conducted with the following scope.
 \begin{itemize}
     \item Experiments are performed on a single-cluster HPC testbed using simulation. Resource heterogeneity is simulated at the system level by configuring network constraints and injecting computational delays to approximate real-world device diversity. Results may differ in a true distributed deployment.
 
-    \item The experimental setup simulates a cross-device-like population of 50 (for BoolQ) and 100 (for MNLI) heterogeneous clients. This provides a controlled setting suitable for systematic comparison of selection strategies. Generalization to full cross-device scale with larger client populations is acknowledged as a direction for future work.
+    \item The experimental setup simulates a cross-device-like population of 50 (for BoolQ) and 300 (for MNLI) heterogeneous clients. This provides a controlled setting suitable for systematic comparison of selection strategies. Generalization to full cross-device scale with larger client populations is acknowledged as a direction for future work.
 
     \item The The task is limited to fine-tuning ModernBERT using LoRA for text classification on two dataset: BoolQ (SuperGLUE) MNLI (GLUE). These tasks span a range of difficulty and dataset sizes. Although ModernBERT is smaller than full-scale LLMs, it retains the key property relevant to this study: the computational cost of the forward pass during LoRA fine-tuning is dominated by the frozen base model, not the adapter matrices. Generalization to larger base models (7B+ parameters) is left for future work.
 
@@ -147,6 +147,11 @@ Oort explicitly acknowledges the tension between efficiency and participation fa
 
 PyramidFL \cite{PyramidFL} extends Oort by optimizing local training on already-selected clients rather than refining the selection policy itself, so it does not directly bear on the policy comparisons made in this thesis.
 
+% TODO: the commented out paragraphs are out of order in developing the argument
+% A complementary family of techniques mitigates straggler impact via \textbf{overselection}. Overselection allows the server to dispatches more clients than it aggregates and commits the round once a sufficient subset has reported back. Oort's deployment configuration \cite{Oort} dispatches $1.3K$ candidates and commits at the first $K$ to complete. They treated it in the original paper as a deployment practice rather than part of the formal algorithm, and therefore unevaluated against synchronous baselines. 
+
+% Semi-asynchronous methods such as SAFA \cite{SAFA} and FedBuff \cite{FedBuff2022} extend this idea by tolerating or buffering late updates, but break synchronous round semantics. To the best of our knowledge, no existing work formalises overselection within the synchronous FL protocol combined with a utility-ranked committed core and a principled fairness mechanism. This forms the basis for the algorithm proposed in Section~\ref{sec:proposed_algorithm}.
+
 These three algorithms --- FedCS, TiFL, and Oort --- are selected as baselines because they represent the three canonical paradigms of heuristic-based client selection: resource-based deadline filtering, latency-based tiering, and utility-based joint optimization. Each is the most-cited representative of its paradigm. Because their mechanisms differ in how they use system and statistical signals, their behaviors under the shifted cost structure of Federated LoRA should differ in informative ways, allowing RQ1 to characterize not just overall performance but which mechanisms transfer cleanly from standard FL and which do not.
 
 Despite this progression, all three algorithms share two important limitations in the context of this research. First, they were designed and evaluated exclusively in standard FL settings with full-model training, not fine-tuning. None have been empirically studied in a Federated LoRA setting. Second, only Oort provides any fairness mechanism, and that mechanism requires manual configuration with no adaptation to problem dynamics. This research addresses both gaps.
@@ -154,20 +159,20 @@ Despite this progression, all three algorithms share two important limitations i
 
 \section{Research Methodology}
 
-\subsection{Research Workflow}
-% TODO: insert Alur Penelitian diagram here.
-% The workflow follows five stages:
-%   (1) literature review and baseline identification,
-%   (2) experimental setup and heterogeneity simulation design,
-%   (3) baseline benchmark (Groups 1--3, answering RQ1),
-%   (4) analysis and algorithm design (answering RQ2), and
-%   (5) algorithm evaluation (Group 4).
+% \subsection{Research Workflow}
+% % TODO: insert Alur Penelitian diagram here.
+% % The workflow follows five stages:
+% %   (1) literature review and baseline identification,
+% %   (2) experimental setup and heterogeneity simulation design,
+% %   (3) baseline benchmark (Groups 1--3, answering RQ1),
+% %   (4) analysis and algorithm design (answering RQ2), and
+% %   (5) algorithm evaluation (Group 4).
 
-% [DIAGRAM PLACEHOLDER]
+% % [DIAGRAM PLACEHOLDER]
 
 \subsection{Federated Learning Setup}
 
-All experiments follow the standard synchronous federated learning protocol. A central server coordinates training across a population of $N$ heterogeneous clients. The client count varies by task: $N = 50$ for BoolQ and $N = 100$ for MNLI. At each round $t$, the server selects $K = 10\% N$  clients according to the selection strategy under evaluation, distributes the current global model to the selected clients, and collects their local updates. The global model is then updated by weighted averaging of the received updates, proportional to each client's number of training samples. This process repeats for $R = 100$ rounds or until the model converges to the target accuracy, whichever comes first.
+All experiments follow the standard synchronous federated learning protocol. A central server coordinates training across a population of $N$ heterogeneous clients. The client count varies by task: $N = 50$ for BoolQ and $N = 300$ for MNLI. At each round $t$, the server selects $K = 10\% N$  clients according to the selection strategy under evaluation, distributes the current global model to the selected clients, and collects their local updates. The global model is then updated by weighted averaging of the received updates, proportional to each client's number of training samples. This process repeats for $R = 100$ rounds or until the model converges to the target accuracy, whichever comes first.
 
 The local optimizer is FedProx \cite{FedProx} across all strategies and all experimental groups. This is a deliberate design choice: holding the local optimizer fixed ensures that performance differences between strategies can be attributed to the selection policy rather than to optimization dynamics. FedProx adds a proximal regularization term $\frac{\mu}{2} \| w - w^t \|^2$ to the local objective, which prevents local updates from drifting too far from the global model. The proximal coefficient $\mu$ is set to $0.01$ following the recommended default \cite{FedProx}.
 
@@ -175,106 +180,136 @@ Each client trains for $E = 1$ local epoch per round, which is the standard prac
 
 A preliminary centralized training run (all data, one node) is conducted for each task before the federated experiments. This establishes the upper-bound accuracy for that task, which is used as the reference point for defining the time-to-accuracy target (90\% of the centralized accuracy) in all experimental groups.
 
+\subsubsection{Selection-Strategy Hyperparameters}
+
+Strategy hyperparameters are listed in Table~\ref{tab:strategy_hparams}. Values follow the original papers' recommendations.
+
+\begin{table}[h]
+\centering
+\caption{Strategy hyperparameters used across all experimental groups.}
+\label{tab:strategy_hparams}
+\begin{tabular}{lll}
+\hline
+Strategy & Hyperparameter & Value \\
+\hline
+Random   & --- & --- \\
+\hline
+FedCS    & Round deadline $T_{round}$ (s)      & 120 \\
+         & Resource-request fraction $C$       & 0.5 \\
+\hline
+TiFL     & Number of tiers                     & 5 \\
+         & Sync (profiling) rounds             & 2 \\
+         & Probability update interval         & 5 \\
+         & Round deadline (s)                  & 360 \\
+\hline
+Oort     & Exploration fraction $\epsilon$     & 0.9 \\
+         & Recency weight $\alpha$             & 0.2 \\
+         & Pacer window (rounds)               & 5 \\
+         & Pacer relaxation $\Delta$ (s)       & 15 \\
+         & Initial deadline $T_0$ (s)          & 120 \\
+         & Utility-cutoff percentile $C$       & 0.95 \\
+         & Max participation rounds            & 5 \\
+         & Utility clip percentile             & 95 \\
+\hline
+\multicolumn{3}{l}{\emph{Common across all strategies:}} \\
+         & Local epochs $E$                    & 1 \\
+         & Local batch size                    & 32 \\
+         & FedProx $\mu$                       & 0.01 \\
+\hline
+\end{tabular}
+\end{table}
 
 \subsection{Heterogeneity Simulation}
 
-Each client is assigned a device profile that captures its compute capability and network conditions. Profiles are generated once before experiments begin, assigned to clients by partition ID, and kept fixed across all experimental groups so that results are comparable across strategies.
+Each client is assigned a device profile capturing its compute capability and network condition. Profiles are drawn from the FedScale device trace \cite{FedScale}, assigned to clients by partition ID before training begins, and held fixed across all experimental groups to ensure comparability. Round wall-clock durations are computed analytically from each client's profile rather than measured on the host machine. This decouples experiment timing from the speed of the simulation hardware. This makes runs reproducible across machines and allows the same physical GPU to simulate all clients in turn without changing the reported wall-clock metrics.
 
-\subsubsection{Computational Delay Simulation}
+\subsubsection{Computational Delay}
 
-Compute heterogeneity is simulated by injecting a sleep delay into each client after completing its local training round. The compute speed distribution is derived from the AI Benchmark dataset \cite{AIBenchmark}, which provides per-sample computation latency values (ms/sample) collected from real mobile and edge devices. Rather than using these raw values as absolute training times, we use them only to capture the \textit{relative} distribution of hardware speeds across clients. For each client $i$, the simulated compute time is:
+The FedScale trace provides per-device compute latency derived from the AI Benchmark dataset \cite{AIBenchmark}. Because the original trace uses MobileNet inference latency, which is not representative of transformer fine-tuning, we resample the \texttt{computation} field of each device from the \emph{GPT-2 124M CPU-F} column of AI Benchmark, which more closely reflects the cost of a forward--backward pass on our 150M-parameter model. Devices with less than 6\,GB of RAM are excluded, as stable LoRA fine-tuning of ModernBERT-base requires at least this amount of memory. The resulting per-sample compute-latency distribution across the 500{,}000 client profiles is shown in Figure~\ref{fig:het_compute_latency}.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.7\linewidth]{figures/het_compute_latency.png}
+  \caption{Distribution of per-sample compute latency}
+  \label{fig:het_compute_latency}
+\end{figure}
+
+
+\subsubsection{Communication Delay}
+
+Network heterogeneity is captured by a single symmetric bandwidth value (kbps) drawn from the FedScale trace. In Federated LoRA, only the adapter weights are exchanged each round; the frozen base model is loaded once at initialisation. The per-round communication time is estimated as
 \[
-    t^{\text{compute}}_i = t^{\text{actual}} \cdot \frac{\tau_i}{\tau_{\min}}
+    t^{\text{comm}}_i = \frac{2 \cdot 8 \cdot |W_{\text{adapter}}|}{\beta_i}
 \]
-where $\tau_i$ is the AI Benchmark latency value assigned to client $i$, $\tau_{\min}$ is the minimum value in the full AI Benchmark trace, and $t^{\text{actual}}$ is the measured wall-clock time for one training step of our model on our testbed for the specific task.
+where $|W_{\text{adapter}}|$ is the adapter payload in kilobytes (KB), $\beta_i$ is the client's assigned bandwidth in kilobits per second (kbps), and the factor of 8 converts kilobytes to kilobits. The leading factor of two accounts for both the global adapter download and the local update upload. With $|W_{\text{adapter}}| = 3174$\,KB (ModernBERT-base + rank-8 LoRA) and a typical mobile bandwidth of 1--10\,Mbps, adapter communication takes on the order of 0.1--60\,s. The bandwidth distribution across all profiles is shown in Figure~\ref{fig:het_comm_bandwidth}, and the resulting per-round communication time in Figure~\ref{fig:het_comm_time}.
 
-Two properties of this formula are worth noting. First, the fastest simulated client always takes exactly $t^{\text{actual}}$ seconds, anchoring the simulation to our real hardware capability. Second, the \textit{relative} heterogeneity ratio between any two clients is always same, $\tau_i / \tau_j$, and fully preserved from the trace. The $t^{\text{actual}}$ value is measured separately for each task before experiments begin using a dedicated profiling script.
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.7\linewidth]{figures/het_comm_bandwidth.png}
+  \caption{Distribution of symmetric network bandwidth across all client profiles}
+  \label{fig:het_comm_bandwidth}
+\end{figure}
 
-\subsubsection{Network Delay Simulation}
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/het_round_durations.png}
+  \caption{Estimated per-round wall-clock contributions assuming $n = 1000$ training samples per client per epoch and a   $|W_{\text{adapter}}| = 3174$\,KB LoRA payload. \textbf{Left:} compute time. \textbf{Right:} two-way communication time.}
+  \label{fig:het_comm_time}
+\end{figure}
 
-Network heterogeneity is simulated using ToxiProxy, a network fault injection tool. Each client connects to the server through its own ToxiProxy proxy, which shapes traffic according to the client's assigned upload bandwidth, download bandwidth, round-trip latency, and jitter.
+\subsubsection{Estimated vs.\ Realised Duration}
 
-Network profiles are derived from the MobiPerf dataset, a large-scale study of real-world mobile network conditions \cite{MobiPerf}. Four fields are extracted from each trace record: download rate (kbps), upload rate (kbps), round-trip latency (ms), and jitter (ms).
+For each round, two duration values are distinguished. The \emph{estimated duration} is computed deterministically from the client's profile using the formulas above and represents the server's prediction of how long a client will take. Selection strategies that require resource-awareness use this estimate for
+scheduling decisions, consistent with how a real server would rely on historical profiling data.
 
-In Federated LoRA, the base model is loaded on the client once at initialization and kept frozen throughout training. Each subsequent round exchanges only the LoRA adapter weights in both directions. The per-round communication time for client $i$ is therefore:
+The \emph{realised duration} is the duration actually observed when the client completes its round. To model the non-determinism inherent in real FL deployments---thermal throttling, foreground contention, transient network congestion---we apply independent log-normal multiplicative noise to the compute and communication components:
 \[
-    t^{\text{comm}}_i = \frac{S_{\text{adapter}}}{\text{dl}_i} + \frac{S_{\text{adapter}}}{\text{ul}_i} + \ell_i
+    \tilde{t}^{\text{compute}}_i = t^{\text{compute}}_i \cdot \epsilon^c_i,\
+    \qquad\quad
+    \tilde{t}^{\text{comm}}_i = t^{\text{comm}}_i \cdot \epsilon^n_i
 \]
-where $S_{\text{adapter}}$ is the adapter size in bits, $\text{dl}_i$ and $\text{ul}_i$ are the client's assigned download and upload bandwidth, and $\ell_i$ is the round-trip latency. \todo{adjust the example that support argument, especially for Llama 3.2 1B model addition. We may need to make this more concise} This is distinct from standard FL, where the full model is exchanged every round. With a LoRA adapter of rank $r = 8$ applied to two attention projection matrices per layer, the adapter size is approximately 12 MB (float32), compared to roughly 600 MB for the full ModernBERT-base model. Under typical mobile upload bandwidth of 1--10 Mbps, adapter upload takes on the order of 10--100 seconds --- substantially smaller than the compute time for slow clients, which can reach hundreds of seconds. This contrast illustrates the compute-dominant regime that motivates this research.
+where $\epsilon^c_i, \epsilon^n_i \sim \text{LogNormal}(-\tfrac{\sigma^2}{2}, \sigma^2)$, parametrised so that $\mathbb{E}[\epsilon] = 1$. This ensures the noise adds unpredictability without changing the average speed of any client, keeping the device profiles as the true ground truth and isolating robustness to noise as the only variable under test.
 
-To study the effect of compute-network correlation on selection bias, profiles are generated with a tunable correlation parameter. A fraction $\rho$ of clients receive correlated profiles: a client assigned a fast compute profile also receives a good network profile, and vice versa. The remaining fraction $(1-\rho)$ receive independently sampled compute and network profiles. The value of $\rho$ is set per experimental group and described in Section~\ref{sec:experimental_scenarios}.
 
 
 \subsection{Dataset, Model, and PEFT Configuration}
 
 \subsubsection{Tasks and Datasets}
 
-Two tasks are used across the experiments, each with a distinct data partitioning strategy. The combination is chosen deliberately: the tasks differ not only in difficulty and convergence speed, but also in the \emph{type} of statistical heterogeneity they induce among clients, providing a broader test of strategy behaviour than varying data heterogeneity degree alone would.  Table~\ref{tab:datasets} summarises the key properties.
+Two tasks are used across all experiments. Table~\ref{tab:datasets} summarizes their properties. Each dataset is partitioned via Dirichlet distribution w.r.t. to labelskew \cite{DirichletFL}.
 
 \begin{table}[h]
 \centering
-\caption{Datasets used in this study.}
+\caption{Datasets and partitioning used in this study.}
 \label{tab:datasets}
-\begin{tabular}{llccccc}
+\begin{tabular}{llcccccc}
 \hline
-Task  & Source & Train & Val & Classes & Metric & $N$ clients \\
+Task  & Source & Train & Val & Classes & Metric & $N$ \\
 \hline
-BoolQ & SuperGLUE \cite{SuperGLUE} & 9,427 & 3,270 & 2 & Accuracy & 50 \\
-MNLI  & GLUE \cite{GLUE}           & 393,702 & 9,815 & 3 & Accuracy & 100 \\
-\hline
-\end{tabular}
-\end{table}
-
-\paragraph{BoolQ.}
-BoolQ \cite{BoolQ} is a boolean question-answering task from SuperGLUE \cite{SuperGLUE}. Each example consists of a Wikipedia passage and a yes/no question about it and the model must predict \texttt{true} or \texttt{false}. The input is formed by concatenating the passage and the question with a \texttt{[SEP]} token, which is then fed to a binary classification head on top of ModernBERT.  BoolQ requires reading comprehension and implicit reasoning. It has 
-
-
-\paragraph{MNLI.} The Multi-Genre Natural Language Inference dataset \cite{MNLI} from GLUE is a 3-class sentence-pair classification task (entailment, neutral, contradiction). MNLI is used in two roles. First, as the task generalization condition in Group~1. Second, as the primary task for Group~2 (statistical heterogeneity sensitivity), its 3-class label structure produces richer label skew under Dirichlet partitioning than binary tasks, and its large training set (393k examples) ensures stable local training at $N=100$ clients with approximately 3,930 examples per client on average.
-
-
-\subsubsection{Data Partitioning}
-
-Each task uses a distinct partitioning strategy matched to its data structure.  Table~\ref{tab:partitioning} summarises the approach for each task. In all cases, the validation split is distributed uniformly across clients (IID) to ensure consistent local evaluation regardless of the partition strategy.
-
-\begin{table}[h]
-\centering
-\caption{Data partitioning strategies per task.}
-\label{tab:partitioning}
-\begin{tabular}{llll}
-\hline
-Task  & Strategy & Heterogeneity type & $P_i(\cdot)$ affected \\
-\hline
-BoolQ & Dirichlet $\alpha = 0.5$ & Label skew & $P_i(y)$ \\
-MNLI  & Dirichlet $\alpha \in \{0.1, 0.5, \infty\}$ & Label skew & $P_i(y)$ \\
+BoolQ & SuperGLUE \cite{SuperGLUE} & 9,427 & 3,270 & 2 & Accuracy & 50\\
+MNLI  & GLUE \cite{GLUE}           & 393,702 & 9,815 & 3 & Accuracy & 300 \\
 \hline
 \end{tabular}
 \end{table}
 
+\paragraph{BoolQ} is a boolean question-answering task from SuperGLUE \cite{SuperGLUE}. Each example pairs a Wikipedia passage with a yes/no question. The model should predicts \texttt{true}/\texttt{false} via a binary classification head on top of ModernBERT. The binary label structure makes Dirichlet $\alpha = 2$ the fixed partitioning for all experiments involving BoolQ.
 
-\paragraph{BoolQ --- Dirichlet label partitioning.}
-BoolQ has binary labels (yes/no). Standard Dirichlet partitioning \cite{DirichletFL} is applied with $\alpha = 0.5$, which produces a moderately skewed distribution where most clients hold predominantly one label class but not exclusively so. This value is fixed for Groups~1 and~2. The partition seed is fixed at 42 for reproducibility.
+\paragraph{MNLI} \cite{MNLI} is a 3-class sentence-pair classification task (entailment, neutral, contradiction) from GLUE. Its 3-class label structure produces richer label skew under Dirichlet partitioning than binary tasks, and its large training set ensures stable local training. These properties make MNLI the natural choice for Group~2, where $\alpha$ is varied across $\{2, 8, \infty\}$ to test sensitivity to statistical heterogeneity.
 
-\paragraph{MNLI --- Dirichlet label partitioning.}
-MNLI has three label classes (entailment, neutral, contradiction). Dirichlet partitioning is applied with $\alpha = 0.5$ as the baseline. In Group~2 (statistical heterogeneity sensitivity), $\alpha$ is varied across $\{0.1, 0.5, \infty\}$ where $\alpha \to \infty$ corresponds to IID partitioning. The 3-class structure means Dirichlet skew produces more varied per-client label distributions than binary tasks, giving Oort's statistical utility signal more variation to exploit and making the non-IID conditions more informative.
-
+In all cases the validation split is distributed IID across clients to ensure consistent local evaluation.
 
 \subsubsection{Base Model and LoRA Configuration}
 
-\paragraph{ModernBERT.}
-The encoder model is \texttt{ModernBERT-base} \cite{ModernBERT} (\texttt{answerdotai/ModernBERT-base}), a 149M-parameter encoder-only transformer with rotary positional embeddings and flash attention. LoRA adapters are applied to the combined QKV projection (\texttt{Wqkv}) and the output projection (\texttt{attn.Wo}) of each transformer layer.
-
-
-\paragraph{LoRA configuration.}
+The encoder model is \texttt{ModernBERT-base} \cite{ModernBERT}, a 149M-parameter encoder-only transformer with rotary positional embeddings and flash attention. LoRA adapters are applied to the QKV projection (\texttt{Wqkv}) and output projection (\texttt{attn.Wo}) of each transformer layer. Table~\ref{tab:lora_config} lists the hyperparameters used in all experiments.
 
 \begin{table}[h]
 \centering
-\caption{LoRA hyperparameters used in all experiments.}
+\caption{LoRA hyperparameters.}
 \label{tab:lora_config}
 \begin{tabular}{ll}
 \hline
 Parameter        & Value \\
 \hline
-Model            & \texttt{answerdotai/ModernBERT-base} \\
 Rank $r$         & 8 \\
 Scaling $\alpha$ & 16 \\
 Dropout          & 0.05 \\
@@ -284,18 +319,14 @@ Trainable params & $\sim$812k (0.54\% of total) \\
 \end{tabular}
 \end{table}
 
-% Rank $r = 8$ is selected based on a preliminary centralized rank sweep ($r \in \{2, 4, 8, 16\}$) on QNLI, keeping the rank that achieves the best accuracy-to-parameter tradeoff. The same rank is used for all federated experiments.
-
-\todo{add justification for each LoRA config}
-
 \subsection{Experimental Scenarios}
 \label{sec:experimental_scenarios}
 
-All experiments use FedProx as the fixed local optimizer with $\mu = 0.01$, $E = 1$ local epoch per round, and batch size 32. Three independent seeds (42, 123, 456) are used per configuration. Experiments are organized into two groups.
+All experiments use FedProx ($\mu = 0.01$, $E = 1$ local epoch, batch size 32) as the fixed local optimizer across all selection strategies, isolating selection policy effects. Each configuration is run with three independent seeds (42, 123, 456). Experiments are organized into two groups.
 
 \subsubsection{Group 1 --- Main Benchmark}
 
-Group~1 is the primary experimental group and directly answers RQ1. It evaluates all four client selection strategies --- Random, FedCS, TiFL, and Oort --- on both BoolQ and MNLI under realistic system heterogeneity. The real-world device profiles described in Section~\ref{sec:heterogeneity} are used. Data partitioning follows the default values described in Table~\ref{tab:partitioning}: Dirichlet $\alpha = 0.5$ for both tasks.
+Group~1 evaluates all four client selection strategies --- Random, FedCS, TiFL, and Oort --- on both BoolQ and MNLI under $\alpha = 2$ and realistic system heterogeneity (Section~\ref{sec:heterogeneity}), directly answering RQ1. The target accuracy is set based on the centralized upper-bound accuracy from preliminary training runs.
 
 \begin{table}[h]
 \centering
@@ -304,47 +335,25 @@ Group~1 is the primary experimental group and directly answers RQ1. It evaluates
 \hline
 Parameter & BoolQ & MNLI \\
 \hline
-$N$ clients & 50 & 100 \\
-$K$ selected & 5 & 10 \\
-Rounds $R$ & 100 & 50 \\
-Dirichlet $\alpha$ & 0.5 & 0.5 \\
-Seeds & 42, 123, 456 & 42, 123, 456 \\
-Total runs & 12 & 12 \\
+$N$ clients & 50 & 300 \\
+$K$ selected & 5 & 30 \\
+Rounds $R$ & 100 & 100 \\
+Target accuracy & 80\% & 90\% \\
 \hline
 \end{tabular}
 \end{table}
-
-The target accuracy for TTA is set to 90\% of the centralized upper-bound accuracy measured in the preliminary training runs. The round budget is set higher for BoolQ (100 rounds) than MNLI (50 rounds) to reflect their different convergence speeds.
 
 \subsubsection{Group 2 --- Statistical Heterogeneity Sensitivity}
 
-Group~2 characterizes how strategy behavior changes across different degrees of statistical heterogeneity. MNLI is used for this group because its 3-class label structure produces richer label skew under Dirichlet partitioning than binary BoolQ, and its large training set ensures stable local training at $N=100$. System heterogeneity is held constant at the Group~1 configuration.
-
-Three data heterogeneity conditions are tested:
+Group~2 tests how strategy behavior changes with statistical heterogeneity, using MNLI at the Group~1 system configuration. Three conditions are evaluated as follows.
 
 \begin{enumerate}
-    \item \textbf{IID} ($\alpha \to \infty$): data is partitioned uniformly across clients. All clients have approximately equal label distributions. Statistical utility signals carry minimal  information.
-    \item \textbf{Moderate non-IID} ($\alpha = 0.5$): the default condition shared with Group~1. Results are reused directly.
-    \item \textbf{High non-IID} ($\alpha = 5$): strong label concentration. Most clients hold data from one or two label classes. Statistical utility signals are most discriminative.
+    \item \textbf{IID} ($\alpha \to \infty$): uniform label distribution; utility signals carry minimal information.
+    \item \textbf{Moderate non-IID} ($\alpha = 8$): results shared directly from Group~1.
+    \item \textbf{High non-IID} ($\alpha = 2$): strong label concentration; utility signals are most discriminative.
 \end{enumerate}
 
-\begin{table}[h]
-\centering
-\caption{Group 2 configuration (MNLI, N=100, K=10).}
-\begin{tabular}{llll}
-\hline
-Condition & $\alpha$ & Seeds & New runs \\
-\hline
-IID & $\infty$ & 42, 123, 456 & 12 \\
-Moderate non-IID & 0.5 & 42, 123, 456 & 0 (shared with Group 1) \\
-High non-IID & 5 & 42, 123, 456 & 12 \\
-\hline
-\multicolumn{3}{l}{Total new runs for Group 2} & 24 \\
-\hline
-\end{tabular}
-\end{table}
-
-The key comparison in this group is whether Oort's statistical utility advantage over Random increases under high non-IID ($\alpha = 5$), as H2 predicts. If Oort and Random produce similar TTA and RTA even under strong label skew, this suggests the pretrained initialization has already narrowed the effective data heterogeneity below the threshold where utility-based selection adds value.
+The key comparison is whether Oort's advantage over Random increases under high non-IID, as H2 predicts. Similarity in TTA/RTA across conditions would suggest that the pretrained initialization already compresses effective data heterogeneity below the threshold where utility-based selection adds value.
 
 % TODO: experimental scenarios explanation and table here.
 
@@ -371,9 +380,9 @@ In addition to the primary metrics, per-client and per-round measurements (train
 
 \subsection{Implementation and Testbed}
 
-\textbf{Hardware.} All experiments are run on the DGX-A100 cluster at [Institution], which provides eight NVIDIA A100 80GB GPUs. Federated learning simulations use 1--2 A100 GPUs, with all 100 client processes running on the same machine and sharing GPU resources across simulated clients.
+\textbf{Hardware.} All experiments are run on the DGX-A100 cluster at [Institution], which provides eight NVIDIA A100 80GB GPUs. Federated learning simulations use single A100 GPUs, with all client processes running on the same machine and sharing GPU resources across simulated clients.
 
-\textbf{Software.} The federated learning framework is Flower \cite{Flower} running in simulation mode with Apptainer containers. The deep learning stack uses PyTorch, with model and data management handled by the HuggingFace \texttt{transformers}, \texttt{peft}, and \texttt{datasets} libraries. Network heterogeneity is enforced by ToxiProxy. Experiment metrics are logged to Weights \& Biases (W\&B). Configuration is managed with Hydra and OmegaConf.
+\textbf{Software.} The federated learning framework is Flower \cite{Flower} running in simulation mode. The deep learning stack uses PyTorch, with model and data management handled by the HuggingFace \texttt{transformers}, \texttt{peft}, and \texttt{datasets} libraries. Experiment metrics are logged to Weights \& Biases (W\&B). 
 
 \textbf{Reproducibility.} Device profile generation, data partitioning, and strategy initialization all use fixed random seeds (default seed = 42). Three independent seeds per run are used for reporting variance. The full code is available at \url{https://github.com/ilhamelhamdi/u-flora}.
 

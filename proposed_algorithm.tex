@@ -1,0 +1,197 @@
+\section{Algorithm Design}
+\label{sec:algorithm_design}
+
+This chapter motivates and specifies the algorithm proposed in response to the weaknesses identified in Chapter~\ref{sec:baseline_results}'s baseline evaluation. The empirical observations from RQ1 are summarised first (\S\ref{sec:identified_weaknesses}), followed by the design principles they motivate (\S\ref{sec:design_principles}) and the concrete algorithm (\S\ref{sec:proposed_algorithm}).
+
+\subsection{Identified Weaknesses}
+\label{sec:identified_weaknesses}
+
+% PLACEHOLDER — to be filled in once Chapter 4 (Baseline Evaluation Results)
+% is complete. The structure of this section is anticipated as follows:
+%   (W1) Cost-structure mismatch:
+%        FedCS / Oort system penalty calibrated for communication-heavy rounds;
+%        Federated LoRA inverts this ratio.
+%   (W2) Compressed convergence (H1):
+%        Oort's exploration budget does not transition to exploitation in time.
+%   (W3) Narrowed effective heterogeneity (H2):
+%        Statistical utility signal is less discriminative than under
+%        from-scratch training.
+%   (W4) Concentration of participation (H3):
+%        Manual fairness scalars or no fairness mechanism produce participation
+%        skew correlated with device speed.
+
+\subsection{Design Principles}
+\label{sec:design_principles}
+
+These observations admit a synthesis of two existing paradigms.
+
+\paragraph{From FedCS.} Maximise per-round client throughput within a fixed deadline. FedCS achieves this by deadline-filling but ignores statistical utility entirely.
+
+\paragraph{From Oort.} Rank clients by joint statistical--system utility.
+Oort's score is multiplicative with a system penalty, which means the
+selection is statistically-dominated and the soft penalty does not impose a hard round deadline.
+
+\paragraph{The synthesis.} Each round's selection is partitioned into a \emph{mandatory committed core} $U$ and an \emph{optional fill set}.
+
+\begin{itemize}
+\item The mandatory core $U$ contains the top-$K_{\min}$ clients ranked by Oort utility. The slowest member of $U$ defines the round deadline $T_{\text{threshold}}$. The server commits to waiting for every member of $U$, guaranteeing that the aggregated gradient comes from clients chosen by the policy rather than from whichever clients happen to finish first.
+
+\item The optional set is dispatched concurrently with $U$, drawn from the remaining clients ranked by score. Optional clients are aggregated only if they complete within $T_{\text{threshold}}$. Late optional clients are dropped without extending the round. This realises FedCS's deadline-filling principle but as a \emph{best-effort augmentation}, not the primary selection mechanism.
+\end{itemize}
+
+The result is an adaptive $K \in [K_{\min},\, K_{\min} + D_{\max}]$ where $D_{\max}$ is the server's optional dispatch capacity. Two further principles handle the LoRA-specific characteristics:
+
+\paragraph{Decoupled speed and utility discovery.} Oort discovers the speed and statistical utility of an unexplored client simultaneously by committing a full training round to it. We instead discover speed cheaply via async lightweight profiling (1--3 training steps issued in parallel with the main round). Speed is therefore known before any client is dispatched for full training, making the optional set non-blind.
+
+\paragraph{Convergence-driven fairness.} The fairness weight $\lambda(t)$ that scales each client's participation debt is driven by the observed accuracy gain $\Delta M(t)$:
+\[
+    \lambda(t) = \lambda_{\max} \cdot
+    \left(1 - \frac{\Delta M_{\text{smooth}}(t)}{\max_{\tau \le t}
+    \Delta M_{\text{smooth}}(\tau)}\right)
+\]
+This self-calibrates with no manual setting and tracks the compressed LoRA timeline naturally.
+
+\subsection{Proposed Algorithm: U-Flora}
+\label{sec:proposed_algorithm}
+
+% Subsections to be filled with the content drafted earlier:
+%   5.3.1 Client State Model            (3 states: unprofiled / profiled / explored)
+%   5.3.2 Score Function                (explored vs profiled-only)
+%   5.3.3 Per-Round Algorithm           (Algorithm box)
+%   5.3.4 Hyperparameters               (table)
+
+\subsubsection{Client State Model}
+
+Every client occupies one of three states (Table~\ref{tab:client_states}):
+
+\begin{table}[h]
+\centering
+\caption{Client states and their selection eligibility.}
+\label{tab:client_states}
+\begin{tabular}{lccl}
+\hline
+State & Speed known? & Utility known? & Eligible for \\
+\hline
+Unprofiled & --- & --- & Async profiling only \\
+Profiled   & $\hat{d}(c)$ (estimated) & --- & Optional set if $\hat{d}(c) \le T_{\text{threshold}}$ \\
+Explored   & $d(c)$ (EMA over rounds) & $\hat{U}_{\text{Oort}}(c)$ & Mandatory core $U$ + optional set \\
+\hline
+\end{tabular}
+\end{table}
+
+State transitions: \emph{Unprofiled $\to$ Profiled} via async lightweight
+profiling; \emph{Profiled $\to$ Explored} on first inclusion in $U$.
+
+\subsubsection{Score Function}
+
+Explored clients are ranked by Oort utility scaled by participation debt:
+\[
+    \text{score}(c, t) = \hat{U}_{\text{Oort}}(c) \cdot
+    (1 + \lambda(t) \cdot \delta(c))
+\]
+where $\delta(c)$ is the accumulated participation debt. Profiled-only
+clients (no observed loss history) are ranked by a structural proxy:
+\[
+    \text{score}_{\text{weak}}(c) =
+    \log|D_c| \cdot
+    \left(\frac{T_{\text{threshold}}}{\hat{d}(c)}\right)^{\alpha}
+    \cdot (1 + \lambda(t) \cdot \delta_{\text{profiled}}(c))
+\]
+The two scores reflect different information states and are not commensurable;
+they are used in disjoint selection pools (the mandatory core draws only from
+explored clients; optional dispatch ranks explored and profiled candidates
+separately).
+
+\subsubsection{Per-Round Algorithm}
+
+The full procedure for round $t$ is given in Algorithm~\ref{alg:uflora}.
+
+\begin{algorithm}[h]
+\caption{U-Flora per-round selection.}
+\label{alg:uflora}
+\begin{algorithmic}[1]
+\Require{$K_{\min}$, $D_{\max}$, $\lambda_{\max}$, EMA $\beta$}
+\State $\lambda(t) \gets$ update from $\Delta M_{\text{smooth}}(t-1)$
+\State Compute $\text{score}(c,t)$ for all $c \in C_{\text{explored,avail}}$
+\State Compute $\text{score}_{\text{weak}}(c,t)$ for all $c \in C_{\text{profiled,avail}}$
+\State $U \gets$ top-$K_{\min}$ from $C_{\text{explored,avail}}$ by score
+\If{$|C_{\text{explored,avail}}| < K_{\min}$}
+    \State Backfill $U$ from $C_{\text{profiled,avail}}$ by $\text{score}_{\text{weak}}$
+\EndIf
+\State $T_{\text{threshold}} \gets \max_{c \in U} d(c)$
+\State Optional candidates $\gets$ remaining clients ranked by their score
+\State Dispatch $U \cup \text{top-}D_{\max}\text{ optional}$ \emph{simultaneously}
+\State \textbf{In parallel:} async-profile up to $P_{\max}$ unprofiled clients (1--3 steps)
+\State Wait until all of $U$ have completed; let $T_U$ be the elapsed time
+\State $\text{Optional}_{\text{included}} \gets \{c : c$ optional, finished by $T_U\}$
+\State $\text{Selected} \gets U \cup \text{Optional}_{\text{included}}$
+\State Aggregate updates from \text{Selected} via FedAvg
+\State Update EMA $d(c)$, Oort utility $\hat{U}_{\text{Oort}}(c)$ for $c \in \text{Selected}$
+\State Update debts $\delta(c)$, $\delta_{\text{profiled}}(c)$
+\State First-time selected clients: profiled $\to$ explored,
+       $\delta(c) \gets \delta_{\text{profiled}}(c)$
+\State Update $\Delta M_{\text{smooth}}(t)$ from validation accuracy
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Hyperparameters}
+
+\begin{table}[h]
+\centering
+\caption{U-Flora hyperparameters.}
+\label{tab:uflora_hparams}
+\begin{tabular}{lll}
+\hline
+Parameter        & Semantics                                 & Value \\
+\hline
+$K_{\min}$       & Mandatory core size (= $K^*$ for fair comparison) & $0.1 N$ \\
+$D_{\max}$       & Optional dispatch capacity                & $K_{\min}$ \\
+$\lambda_{\max}$ & Fairness weight ceiling                   & 1.0 \\
+$\alpha$         & Oort system penalty exponent (inherited)  & 2.0 \\
+$\beta$          & EMA smoothing for $\Delta M$              & 0.3 \\
+$\alpha_{\text{ema}}$ & EMA factor for duration updates     & 0.3 \\
+$P_{\max}$       & Max async-profiled clients per round      & $0.1 N$ \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Comparison with Baseline Strategies}
+\label{sec:strategy_comparison}
+
+% Table comparing FedCS / TiFL / Oort / U-Flora across the design dimensions
+% identified in §5.1: K policy, selection signal, deadline semantics, straggler
+% handling, fairness, discovery mechanism.
+
+\subsection{Related Overselection Schemes}
+\label{sec:related_overselection}
+
+% Position U-Flora against:
+%   - Oort's 1.3K deployment practice (rank-based stopping vs time-based)
+%   - FedBuff / SAFA (semi-async; breaks synchronous protocol)
+%   - Pisces (async with priority queues)
+% Closing claim: first principled formalisation of overselection in the
+% synchronous FL setting with utility-ranked time-based stopping and a
+% convergence-driven fairness mechanism.
+
+Table~\ref{tab:strategy_comparison} summarises how U-Flora relates to the
+three baselines along the dimensions that matter for Federated LoRA.
+
+\begin{table}[h]
+\centering
+\small
+\caption{Strategy comparison across the design dimensions identified in
+\S\ref{sec:proposed_algorithm}.}
+\label{tab:strategy_comparison}
+\begin{tabular}{lllll}
+\hline
+Dimension & FedCS & TiFL & Oort & U-Flora \\
+\hline
+$K$ policy        & Variable (deadline)    & Fixed   & Fixed (1.3$K$ in deployment)  & Adaptive $[K_{\min}, K_{\min}+D_{\max}]$ \\
+Selection signal  & System (speed)         & Tier    & Statistical $\times$ system penalty & Utility-ranked core + speed-filtered fill \\
+Round deadline    & Hard, set $a$ priori    & ---     & Soft (pacer-relaxed)         & Hard, set by mandatory core \\
+Straggler handling & Pre-filter             & Tier homogeneity & Soft penalty + 1.3K oversampling & Mandatory wait + optional drop \\
+Fairness          & ---                    & ---     & Manual scalar $f$            & Convergence-driven $\lambda(t)$ \\
+Discovery         & Resource estimate      & Tier accuracy & Speed-sampled full round & Async profile (1--3 steps) \\
+\hline
+\end{tabular}
+\end{table}
