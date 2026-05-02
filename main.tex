@@ -30,11 +30,11 @@
 %\date{}
 
 \newif\ifuniqueAffiliation
-% Comment to use multiple affiliations variant of author block 
-\uniqueAffiliationtrue
+% Comment to use multiple affiliations variant of author block
+\uniqueAffiliationfalse
 
 \ifuniqueAffiliation % Standard variant of author block
-\author{ 
+\author{
     % \href{https://orcid.org/0000-0000-0000-0000}
     {
         % \includegraphics[scale=0.06]{orcid.pdf}\hspace{1mm}
@@ -90,16 +90,10 @@
 \usepackage{authblk}
 \renewcommand\Authfont{\bfseries}
 \setlength{\affilsep}{0em}
-% box is needed for correct spacing with authblk
-\newbox{\orcid}\sbox{\orcid}{\includegraphics[scale=0.06]{orcid.pdf}} 
-\author[1]{%
-	\href{https://orcid.org/0000-0000-0000-0000}{\usebox{\orcid}\hspace{1mm}David S.~Hippocampus\thanks{\texttt{hippo@cs.cranberry-lemon.edu}}}%
-}
-% \author[1,2]{%
-% 	\href{https://orcid.org/0000-0000-0000-0000}{\usebox{\orcid}\hspace{1mm}Elias D.~Striatum\thanks{\texttt{stariate@ee.mount-sheikh.edu}}}%
-% }
-\affil[1]{Department of Computer Science, Cranberry-Lemon University, Pittsburgh, PA 15213}
-\affil[2]{Department of Electrical Engineering, Mount-Sheikh University, Santa Narimana, Levand}
+\author[1]{Ilham Abdillah Alhamdi}
+\author[1]{Hendrie Gunawan}
+\author[1]{Muhammad Hafizhuddin Hilman}
+\affil[1]{Faculty of Computer Science, Universitas Indonesia}
 \fi
 
 % Uncomment to override  the `A preprint' in the header
