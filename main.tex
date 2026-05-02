@@ -23,26 +23,30 @@
 
 \subsection{Background}
 
-The deployment of large pre-trained foundation models has increased the need for domain-specific adaptation on private data. Hospitals fine-tune models on clinical notes, enterprises adapt them to proprietary documents, and mobile keyboards personalize to individual users. These use cases share a common constraint: the data cannot leave its source. Federated Learning (FL) \cite{FedAvg} is a natural fit for these use cases. By keeping raw data on-device and exchanging only model updates, FL enables collaborative training across institutions and devices while satisfying privacy regulations such as HIPAA and GDPR.
+The way foundation models reach end users is changing. Hospitals want models fine-tuned on clinical notes they cannot share. Enterprises want models adapted to internal documents that must stay
+on-premises. Mobile keyboards want to personalize to individual typing habits without uploading private messages to a server. In each case, the data is distributed, private, and cannot be centralized. Federated Learning (FL) \cite{FedAvg} was built for exactly this situation: train a shared model by exchanging gradients, never raw data, coordinated by a central server across a heterogeneous population of clients.
 
-However, full-parameter fine-tuning of foundation models is too expensive for federated use, especially in cross-device settings. Models with hundreds of millions to billions of parameters impose both a computational burden that exceeds the capacity of typical edge devices and a per-round communication cost that exceeds typical network bandwidth. Parameter-Efficient Fine-Tuning (PEFT) methods address both concerns. Among PEFT methods, Low-Rank Adaptation (LoRA) \cite{LoRA} has become the most widely used. LoRA freezes the base model and injects trainable low-rank matrices $A \in \mathbb{R}^{r \times k}$ and $B \in \mathbb{R}^{d \times r}$ into each weight matrix, approximating the weight update as $\Delta W = BA$. Because $r \ll \min(d, k)$, the trainable parameter count is typically less than 1\% of the base model \cite{LoRA}.
+The problem is that fine-tuning a modern foundation model is expensive. A model with hundreds of millions to billions of parameters produces gradient updates that are too large to transmit over typical networks in any reasonable time, and requires more memory than most edge devices can provide. Parameter-Efficient Fine-Tuning (PEFT) methods address these concerns. Among PEFT methods, Low-Rank Adaptation (LoRA) \cite{LoRA} has become the most widely used. By freezing the base model and injecting trainable low-rank matrices into each weight matrix, LoRA reduces the trainable parameter count to less than 1\% of the total. Only these adapter weights are exchanged between clients and server each round, shrinking the per-round communication payload by 100--200$\times$ relative to full-parameter training \cite{FedSB2025, AdaptiveFedLoRA2025}.
 
-Federated fine-tuning with LoRA (Federated LoRA) benefits from this efficiency. Clients exchange only the small adapter matrices, reducing the per-round communication payload by orders of magnitude compared to full-parameter training \cite{FedQuad2025, FedPipe2024}. This changes the cost composition of each training round. The communication cost overhead is substantially reduced relative to full-model training, typically by 1000x. Yet the computational burden on clients is \textit{not} reduced in the same way. Each client's forward and backward pass still goes through the entire frozen base model, and the memory footprint during training remains large. As a result, computation may becomes a dominant source of round-time variation in Federated LoRA, and the distribution of that variation across clients is determined mainly by device hardware. The exact balance depends on base model size, LoRA rank, and network conditions \cite{FLASC2024, AdaptiveFedLoRA2025}.
+This makes federated fine-tuning of large pre-trained models practical. The research community has responded rapidly: methods for federated LoRA fine-tuning have proliferated since 2023 \cite{FedExLoRA, FFALoRA, HetLoRA, FlexLoRA, FedSALoRA}. Each of these works is refining how adapters are aggregated, how rank heterogeneity across clients is handled, and how initialization is managed.
 
-This shift in cost composition is the starting point for this research. Client selection algorithms in standard FL were designed under the assumption that communication drives round duration. Whether those algorithms remain well-calibrated when computation becomes the dominant source of delay is the open question this thesis addresses.
+However, to best of our knowledge, there is a question none of these works ask: \textit{which clients should participate in each round, and how should that decision be made?} Every federated LoRA paper uses random uniform sampling, treating client selection as an already-solved problem inherited from standard FL. This assumption deserves scrutiny, because Federated LoRA operates under conditions that are substantially different from the setting in which client selection algorithms were designed.
 
-\todo{Review the research motivation. Consider also adding the observation on LoRA convergence rate that typically faster compared to full training}
 
 \subsection{Problem Statement}
 
-Despite the rapid growth of the Federated LoRA literature, client selection has been largely overlooked in this setting. Most existing Federated LoRA methods use random uniform sampling \cite{FedExLoRA,FFALoRA,HetLoRA,FlexLoRA,FedSALoRA}. Meanwhile, client selection algorithms --- FedCS \cite{FedCS}, TiFL \cite{TiFL}, Oort \cite{Oort} --- have been fully developed under standard FL settings with full-model training. To the best of our knowledge, no existing work has studied whether these strategies remain well-calibrated under Federated LoRA, and no existing work provides a principled mechanism for managing the efficiency--fairness tradeoff in this setting.
+Client selection algorithms for FL --- FedCS \cite{FedCS}, TiFL \cite{TiFL}, Oort \cite{Oort} --- were designed and validated on full-model training from scratch. In these settings, communication cost typically dominates round duration and hundreds of training rounds are the norm. Federated LoRA changes both of these conditions, and with them, the operating assumptions each strategy was built on.
 
-This gap matters because Federated LoRA changes the conditions under which client selection operates. When computation is the main source of round-time variation, strategies calibrated for communication-heavy rounds may mis-rank clients --- for example, penalizing a client for slow upload speed that is no longer a significant part of round time. The utility signal used by Oort (local training loss) is also likely weaker under fine-tuning, because fine-tuning starts from a low-loss pre-trained initialization where gradient diversity across clients is already narrow \cite{MetaFLPretrain2023, NeyshaburTransfer2020}. At the same time, fine-tuning converges in far fewer rounds than training from scratch, leaving less time for exploration-based strategies to rebalance participation. These conditions combine to create a fairness concern: participation may become concentrated among fast-device clients. In real cross-device deployments, device compute speed correlates with user socioeconomic status and geographic location, so biased selection means the resulting model is trained disproportionately on data from users with faster hardware.
+\textbf{The cost structure has shifted.}
+Reducing the adapter payload by 100--200$\times$ does not proportionally reduce total round time.Each client still runs a full forward and backward pass through the frozen base model, so device compute capability becomes a more significant source of round-time variation. Client selection strategies that filter clients based on resource constraints, such as selecting as many clients as can complete within a fixed time budget (FedCS), were designed for settings where both computation and communication costs are significant, and filter clients by their combined estimated duration. Under Federated LoRA, computation increasingly dominates that combined cost, because the adapter payload reduction shortens communication time far more than it shortens the forward--backward pass through the frozen base model, though the exact balance depends on local dataset size and network conditions. The client selection criterion is not broken. But, it is just measuring something different from what it was designed for and the set of clients that get systematically excluded changes accordingly.
 
-Oort provides a manual fairness parameter to manage this tradeoff. However, it offers no principled guidance on how to set it. It was also not designed for the compressed timelines and shifted cost structure of Federated LoRA.
+\textbf{Faster convergence raises the stakes of each selection decision.}
+Fine-tuning from a pre-trained initialization reaches useful accuracy in far fewer rounds than training from scratch \cite{ZhangOneCommunicationRound2024, MetaFLPretrain2023}. This characteristic is desirable --- fewer rounds means lower total cost. However, it changes the conditions under which selection strategies operate. Strategies that rely on adaptive feedback signals, such as per-tier accuracy to adjust tier selection probabilities (TiFL), or an exploration budget designed to gradually survey the client pool (Oort), assume that many rounds are available for those mechanisms to stabilize and take effect. When training converges in tens of rounds rather than hundreds, there is simply less time for these mechanisms to work. More critically, early selection decisions carry proportionally more weight. In a short training run, there is no recovery window if the early rounds draws consistently from the same narrow subset of clients. The model produced at convergence reflects the data distribution seen during training. If selection is biased toward a particular kind of client, that bias is locked in before it can be corrected.
 
-This research addresses both gaps. It first provides a systematic empirical benchmark of how FedCS, TiFL, and Oort behave under Federated LoRA fine-tuning, identifying which selection mechanisms transfer from standard FL and which do not. It then uses those findings to motivate and design a client selection algorithm targeted at the most significant weakness identified in the benchmark.
+\textbf{The utility signal has narrowed.}
+Strategies that rank clients by statistical utility, typically approximated through local training loss (Oort), rely on the assumption that clients with different data will produce meaningfully different loss values, giving the server a signal to prefer more informative clients. Under fine-tuning, all clients start from the same pre-trained initialization, which already sits close to a good solution on most tasks. Research on pre-training in federated settings has shown that starting from a pre-trained model reduces the sensitivity of training to data heterogeneity --- the performance gap between IID and non-IID conditions shrinks, because the shared initialization already captures broadly useful representations \cite{MetaFLPretrain2023}. As a consequence, per-client loss values tend to converge toward a narrow range early in training, weakening the discriminative power of loss-based utility rankings. Whether this narrowing is severe enough to negate the advantage of utility-based selection over random is an empirical question this study investigates.
 
+Together, these three conditions create a situation that existing client selection algorithms were not designed to handle: a cost structure that has shifted, a convergence window that is compressed, and a statistical utility signal that may not discriminate as clearly as it does under training from scratch. Despite the scale of the Federated LoRA literature, no existing work has empirically studied whether FedCS, TiFL, and Oort remain well-calibrated under these conditions, and no existing work provides a client selection algorithm that accounts for all three together. This study tries to address that gap.
 
 
 \subsection{Research Questions}
@@ -50,30 +54,40 @@ This research addresses both gaps. It first provides a systematic empirical benc
 This research focuses on client selection and scheduling for Federated LoRA fine-tuning. The research questions are as follows.
 
 \begin{enumerate}
-    \item \textbf{RQ1.} How do existing client selection strategies --- specifically FedCS, TiFL, and Oort --- behave under the shifted cost structure of Federated LoRA fine-tuning, and how do their efficiency and participation fairness characteristics compare to random selection?
-    \item Based on the empirical findings from RQ1, which specific weaknesses in the evaluated strategies are most significant under Federated LoRA fine-tuning, and how can a targeted algorithmic improvement address the identified weakness?
+    \item \textbf{RQ1.} How do existing client selection strategies --- specifically FedCS, TiFL, and Oort --- behave under the cost structure and convergence dynamics of Federated LoRA fine-tuning, and how do their time-to-accuracy, round-to-accuracy, and participation fairness  characteristics compare to random selection?
+    \item \textbf{RQ2.} Can a client selection algorithm designed for the Federated LoRA setting, accounting for the shifted cost structure, compressed convergence window, and narrowed utility signal, improve on the baselines along these dimensions simultaneously?
 
-    % Previous RQ2 that assumes algorithm design is the next step after analysis. We may want to keep this open-ended to allow for more flexible research direction after RQ1's findings.
-    % \item \textbf{RQ2.} Based on the findings from RQ1, how can a client selection algorithm be designed to better match the characteristics of Federated LoRA --- along the dimensions of efficiency, participation fairness, or both?
+
 \end{enumerate}
 
-\subsection{Hypotheses}
+\subsection{Research Predictions}
+\label{sec:predictions}
 
-The research questions are grounded in three hypotheses derived from the differences between Federated LoRA and standard FL. Each is stated as a falsifiable empirical claim.
+The problem statement motivates three specific, measurable predictions about what the experiments will find. Each is falsifiable: a null result --- no significant difference from random selection on the stated metric --- would constitute disconfirmation.
 
 \begin{enumerate}
-    \item[\textbf{H1.}] Federated LoRA converges in substantially fewer rounds than full-model federated training on the same task. This compresses the timeline available for selection policies that rely on exploration, reducing their effectiveness at achieving diverse participation.
-    \item[\textbf{H2.}] Pre-trained initialization reduces gradient diversity across clients, narrowing the gap between IID and non-IID data conditions \cite{MetaFLPretrain2023}. As a consequence, selection policy that rely on statistical heterogeneity signal becomes less discriminative than in the training-from-scratch regime. Under Federated LoRA fine-tuning, utility-based selection may therefore confer smaller advantages over random selection than its original evaluation suggested.
-    \item[\textbf{H3.}] The combined effect of H1--H2 will produce worse participation fairness (lower Jain's Fairness Index over selection frequency) than what these strategies achieve under standard FL.
-\end{enumerate}    
+    \item[\textbf{H1.}] \textit{(Exploration compression.)}
+    Strategies that rely on gradual exploration of the client pool will explore fewer unique clients within the convergence window than random selection. This is because their exploration mechanisms were calibrated for longer training runs, while the compressed Federated LoRA timeline compressed the timeline before exploration is complete. Measured by cumulative unique clients explored at the round where target accuracy is reached.
+
+    \item[\textbf{H2.}] \textit{(Utility signal collapse.)}
+    The coefficient of variation of per-client training loss across all explored clients will fall earlier and more sharply than the standard FL literature suggests. This is because the pre-trained initialization compresses the inter-client loss distribution \cite{MetaFLPretrain2023}. We predict that this collapse is severe enough to substantially narrow the advantage of loss-based utility selection over random, and that the CV trajectory of adapter gradient norms --- which are not similarly compressed by pre-training --- will diverge from the loss CV trajectory as training progresses.
+
+    \item[\textbf{H3.}] \textit{(Participation concentration.)}
+    Strategies without an explicit fairness mechanism will exhibit lower Jain's Fairness Index over selection frequency than random selection by the end of training, with the gap widening under stronger statistical heterogeneity. Under a shifted cost structure and a compressed convergence window, strategies that systematically favour certain client types have fewer rounds over which selection bias can be naturally corrected.
+\end{enumerate}
+
+H1 and H2 are independent mechanisms --- H1 concerns how exploration schedules interact with training length, H2 concerns the quality of the statistical signal used for ranking --- but both contribute to H3. Disconfirming H1 or H2 would weaken, but not invalidate, H3, since participation concentration can also arise from the cost-structure shift alone.
+
 
 \subsection{Objectives}
 
 The objectives of this study are as follows.
 
 \begin{enumerate}
-    \item Systematically evaluate the performance of FedCS, TiFL, and Oort as client selection strategies for Federated LoRA fine-tuning, using FedProx as the fixed local optimizer across all strategies to isolate the effect of selection policy.
-    \item Characterize the internal mechanisms of these strategies under Federated LoRA to identify which mechanisms transfer from standard FL and which do not.
+    \item Systematically evaluate the performance of FedCS, TiFL, and Oort as client selection strategies for Federated LoRA fine-tuning, measuring time-to-accuracy, unique clients explored, loss CV trajectory, and Jain's Fairness Index across statistical heterogeneity levels.
+    
+    \item Characterize the internal mechanisms of each strategies under Federated LoRA to identify which mechanisms transfer from standard FL and which do not.
+    
     \item Identify the most significant weakness in the evaluated strategies under Federated LoRA fine-tuning, and propose a targeted algorithmic improvement motivated by the empirical findings
     
     % Previous objective
@@ -91,7 +105,7 @@ This research is conducted with the following scope.
 
     \item The experimental setup simulates a cross-device-like population of 50 (for BoolQ) and 300 (for MNLI) heterogeneous clients. This provides a controlled setting suitable for systematic comparison of selection strategies. Generalization to full cross-device scale with larger client populations is acknowledged as a direction for future work.
 
-    \item The The task is limited to fine-tuning ModernBERT using LoRA for text classification on two dataset: BoolQ (SuperGLUE) MNLI (GLUE). These tasks span a range of difficulty and dataset sizes. Although ModernBERT is smaller than full-scale LLMs, it retains the key property relevant to this study: the computational cost of the forward pass during LoRA fine-tuning is dominated by the frozen base model, not the adapter matrices. Generalization to larger base models (7B+ parameters) is left for future work.
+    \item The task is limited to fine-tuning ModernBERT using LoRA for text classification on two dataset: BoolQ (SuperGLUE) MNLI (GLUE). These tasks span a range of difficulty and dataset sizes. Although ModernBERT is smaller than full-scale LLMs, it retains the key property relevant to this study: the computational cost of the forward pass during LoRA fine-tuning is dominated by the frozen base model, not the adapter matrices. Generalization to larger base models (7B+ parameters) is left for future work.
 
     \item Fairness is evaluated primarily in terms of \textit{participation fairness}, defined as the equitability of client selection frequency across rounds, measured by Jain's Fairness Index. Model performance fairness (variance of per-client evaluation accuracy) is reported as a secondary observation but is not the primary fairness objective of this study.
 \end{itemize}
@@ -112,7 +126,7 @@ FedProx \cite{FedProx} is a widely used FL optimizer that addresses statistical 
 
 \subsection{Parameter-Efficient Fine-Tuning with LoRA}
 
-Fine-tuning pre-trained Large Language Models (LLMs) for downstream tasks traditionally requires updating all model parameters, which is computationally expensive and out of reach for resource-constrained devices. Parameter-Efficient Fine-Tuning (PEFT) methods address this by updating only a small subset of parameters while keeping the rest frozen. Among PEFT methods, Low-Rank Adaptation (LoRA) \cite{LoRA} has become the most widely used. LoRA injects trainable low-rank matrices $A \in \mathbb{R}^{r \times k}$ and $B \in \mathbb{R}^{d \times r}$ into each frozen weight matrix $W_0 \in \mathbb{R}^{d \times k}$, approximating the weight update as $\Delta W = BA$. Since $r \ll \min(d, k)$, the number of trainable parameters is reduced to typically less than 1\% of the total model parameters \cite{LoRA}.
+Fine-tuning pre-trained language models for downstream tasks traditionally requires updating all model parameters, which is computationally expensive and out of reach for resource-constrained devices. Parameter-Efficient Fine-Tuning (PEFT) methods address this by updating only a small subset of parameters while keeping the rest frozen. Among PEFT methods, Low-Rank Adaptation (LoRA) \cite{LoRA} has become the most widely used. LoRA injects trainable low-rank matrices $A \in \mathbb{R}^{r \times k}$ and $B \in \mathbb{R}^{d \times r}$ into each frozen weight matrix $W_0 \in \mathbb{R}^{d \times k}$, approximating the weight update as $\Delta W = BA$. Since $r \ll \min(d, k)$, the number of trainable parameters is reduced to typically less than 1\% of the total model parameters \cite{LoRA}.
 
 
 \subsection{Federated Fine-Tuning with LoRA}
@@ -132,7 +146,10 @@ FedAvg and most FL studies use random client selection for its simplicity, but r
 
 \textbf{FedCS} \cite{FedCS} was among the first to formulate client selection as an explicit optimization problem. Operating in a Mobile Edge Computing (MEC) environment, FedCS selects the maximum number of clients that can complete their update and upload within a fixed round deadline $T_{\text{round}}$. Its greedy algorithm ranks candidates by their combined computation and communication time, prioritizing the fastest clients. While FedCS effectively reduces straggler impact, it ignores data quality entirely: a fast client with uninformative data is preferred over a slow client with highly valuable data.
 
-\textbf{TiFL} \cite{TiFL} takes a tier-based approach. It groups clients into tiers according to their training latency and selects clients exclusively from one tier per round. By keeping round duration homogeneous within each tier, TiFL avoids the straggler effect without requiring per-round resource estimation. However, its tier assignment is static and does not adapt to changing client conditions. It also does not consider the statistical utility of client data and does not offer explicit fairness control.
+\textbf{TiFL} \cite{TiFL} takes a tier-based approach. It groups clients into tiers according to their training latency and selects clients exclusively from one tier per round. By keeping round duration homogeneous within each tier, TiFL avoids the straggler effect without requiring per-round resource estimation. TiFL does provide an adaptive tier-selection algorithm that adjusts tier 
+selection probabilities based on per-tier accuracy, specifically increasing the probability of selecting tiers with lower accuracy to correct distribution bias. However, this adaptive mechanism operates on tier \emph{selection probability}, not on tier \emph{membership}: which clients belong to which tier is determined by the initial profiling phase and is not updated during training. TiFL also does not consider the statistical utility of client data and does 
+not offer explicit fairness control.
+
 
 \textbf{Oort} \cite{Oort} is the most relevant prior work and the first to jointly model statistical and system heterogeneity. Oort defines client utility as the product of a statistical component (aggregate training loss over local samples) and a system penalty that discounts clients whose observed round time $D(i)$ exceeds a preferred duration $T$:
 \[
@@ -145,7 +162,7 @@ A pacer dynamically adjusts $T$ based on observed statistical utility trends, an
 
 Oort explicitly acknowledges the tension between efficiency and participation fairness. It provides a configurable fairness scalar $f \in [0, 1]$ that blends utility-based selection with a resource-usage fairness signal. However, Oort leaves the choice of $f$ entirely to the developer with no principled guidance. Its own evaluation shows that $f = 0$ (pure efficiency) achieves the best time-to-accuracy but the worst participation equity, while $f = 1$ (pure fairness) approaches round-robin selection and loses most of the efficiency gains \cite{Oort}.
 
-PyramidFL \cite{PyramidFL} extends Oort by optimizing local training on already-selected clients rather than refining the selection policy itself, so it does not directly bear on the policy comparisons made in this thesis.
+PyramidFL \cite{PyramidFL} extends Oort with a fine-grained client selection scheme that additionally accounts for heterogeneity within the selected client set, adapting per-client local training iterations and parameter-update dropout as part of the selection process. Because its contribution is to the quality of per-client local execution rather than to the round-level selection policy criteria examined in RQ1, it does not directly bear on the baseline comparisons made in this thesis.
 
 % TODO: the commented out paragraphs are out of order in developing the argument
 % A complementary family of techniques mitigates straggler impact via \textbf{overselection}. Overselection allows the server to dispatches more clients than it aggregates and commits the round once a sufficient subset has reported back. Oort's deployment configuration \cite{Oort} dispatches $1.3K$ candidates and commits at the first $K$ to complete. They treated it in the original paper as a deployment practice rather than part of the formal algorithm, and therefore unevaluated against synchronous baselines. 
@@ -172,11 +189,11 @@ Despite this progression, all three algorithms share two important limitations i
 
 \subsection{Federated Learning Setup}
 
-All experiments follow the standard synchronous federated learning protocol. A central server coordinates training across a population of $N$ heterogeneous clients. The client count varies by task: $N = 50$ for BoolQ and $N = 300$ for MNLI. At each round $t$, the server selects $K = 10\% N$  clients according to the selection strategy under evaluation, distributes the current global model to the selected clients, and collects their local updates. The global model is then updated by weighted averaging of the received updates, proportional to each client's number of training samples. This process repeats for $R = 100$ rounds or until the model converges to the target accuracy, whichever comes first.
+All experiments follow the standard synchronous federated learning protocol. A central server coordinates training across a population of $N$ heterogeneous clients. The client count varies by task: $N = 50$ for BoolQ and $N = 300$ for MNLI. At each round $t$, the server selects $K = 10\% N$  clients according to the selection strategy under evaluation, distributes the current global model to the selected clients, and collects their local updates. The global model is then updated by weighted averaging of the received updates, proportional to each client's number of training samples. This process repeats for $R$ rounds or until the model converges to the target accuracy, whichever comes first.
 
-The local optimizer is FedProx \cite{FedProx} across all strategies and all experimental groups. This is a deliberate design choice: holding the local optimizer fixed ensures that performance differences between strategies can be attributed to the selection policy rather than to optimization dynamics. FedProx adds a proximal regularization term $\frac{\mu}{2} \| w - w^t \|^2$ to the local objective, which prevents local updates from drifting too far from the global model. The proximal coefficient $\mu$ is set to $0.01$ following the recommended default \cite{FedProx}.
+% The local optimizer is FedProx \cite{FedProx} across all strategies and all experimental groups. This is a deliberate design choice: holding the local optimizer fixed ensures that performance differences between strategies can be attributed to the selection policy rather than to optimization dynamics. FedProx adds a proximal regularization term $\frac{\mu}{2} \| w - w^t \|^2$ to the local objective, which prevents local updates from drifting too far from the global model. The proximal coefficient $\mu$ is set to $0.01$ following the recommended default \cite{FedProx}. \todo{need update}
 
-Each client trains for $E = 1$ local epoch per round, which is the standard practice for cross-device FL \cite{FedAvg}. The batch size is 32. The learning rate follows a cosine decay schedule from $5 \times 10^{-4}$ to $1 \times 10^{-5}$ across the training round. The number of clients selected per round corresponds to a participation fraction of 10\% of the client pool in all experimental groups.
+Each client trains for $E = 1$ local epoch per round, which is the standard practice for cross-device FL \cite{FedAvg}. The batch size is 32. The learning rate follows a cosine decay schedule from $1 \times 10^{-4}$ to $5 \times 10^{-6}$ across the training round. The number of clients selected per round corresponds to a participation fraction of 10\% of the client pool in all experimental groups.
 
 A preliminary centralized training run (all data, one node) is conducted for each task before the federated experiments. This establishes the upper-bound accuracy for that task, which is used as the reference point for defining the time-to-accuracy target (90\% of the centralized accuracy) in all experimental groups.
 
@@ -294,7 +311,7 @@ MNLI  & GLUE \cite{GLUE}           & 393,702 & 9,815 & 3 & Accuracy & 300 \\
 
 \paragraph{BoolQ} is a boolean question-answering task from SuperGLUE \cite{SuperGLUE}. Each example pairs a Wikipedia passage with a yes/no question. The model should predicts \texttt{true}/\texttt{false} via a binary classification head on top of ModernBERT. The binary label structure makes Dirichlet $\alpha = 2$ the fixed partitioning for all experiments involving BoolQ.
 
-\paragraph{MNLI} \cite{MNLI} is a 3-class sentence-pair classification task (entailment, neutral, contradiction) from GLUE. Its 3-class label structure produces richer label skew under Dirichlet partitioning than binary tasks, and its large training set ensures stable local training. These properties make MNLI the natural choice for Group~2, where $\alpha$ is varied across $\{2, 8, \infty\}$ to test sensitivity to statistical heterogeneity.
+\paragraph{MNLI} \cite{MNLI} is a 3-class sentence-pair classification task (entailment, neutral, contradiction) from GLUE. Its 3-class label structure produces richer label skew under Dirichlet partitioning than binary tasks, and its large training set ensures stable local training. These properties make MNLI the natural choice for Group~2, where $\alpha$ is varied across $\{0.5, 2, \infty\}$ to test sensitivity to statistical heterogeneity.
 
 In all cases the validation split is distributed IID across clients to ensure consistent local evaluation.
 
@@ -313,8 +330,8 @@ Parameter        & Value \\
 Rank $r$         & 8 \\
 Scaling $\alpha$ & 16 \\
 Dropout          & 0.05 \\
-Target modules   & \texttt{Wqkv}, \texttt{attn.Wo} \\
-Trainable params & $\sim$812k (0.54\% of total) \\
+Target modules   & \texttt{Wqkv}, \texttt{attn.Wo}, \texttt{mlp.Wi}, \texttt{mlp.Wo} \\
+Trainable params & $\sim$1,691,138 (1.12\% of total) \\
 \hline
 \end{tabular}
 \end{table}
@@ -322,7 +339,7 @@ Trainable params & $\sim$812k (0.54\% of total) \\
 \subsection{Experimental Scenarios}
 \label{sec:experimental_scenarios}
 
-All experiments use FedProx ($\mu = 0.01$, $E = 1$ local epoch, batch size 32) as the fixed local optimizer across all selection strategies, isolating selection policy effects. Each configuration is run with three independent seeds (42, 123, 456). Experiments are organized into two groups.
+All experiments use FedProx with $\mu = 0$ (equivalent to FedAvg), $E = 1$ local epoch, and batch size 32 as the fixed local optimizer across all selection strategies. Each configuration is run with three independent seeds (42, 123, 456). Experiments are organized into two groups.
 
 \subsubsection{Group 1 --- Main Benchmark}
 
@@ -337,7 +354,7 @@ Parameter & BoolQ & MNLI \\
 \hline
 $N$ clients & 50 & 300 \\
 $K$ selected & 5 & 30 \\
-Rounds $R$ & 100 & 100 \\
+Rounds $R$ & 100 & 50 \\
 Target accuracy & 80\% & 90\% \\
 \hline
 \end{tabular}
@@ -349,8 +366,8 @@ Group~2 tests how strategy behavior changes with statistical heterogeneity, usin
 
 \begin{enumerate}
     \item \textbf{IID} ($\alpha \to \infty$): uniform label distribution; utility signals carry minimal information.
-    \item \textbf{Moderate non-IID} ($\alpha = 8$): results shared directly from Group~1.
-    \item \textbf{High non-IID} ($\alpha = 2$): strong label concentration; utility signals are most discriminative.
+    \item \textbf{Moderate non-IID} ($\alpha = 2$): results shared directly from Group~1.
+    \item \textbf{High non-IID} ($\alpha = 0.5$): strong label concentration; utility signals are most discriminative.
 \end{enumerate}
 
 The key comparison is whether Oort's advantage over Random increases under high non-IID, as H2 predicts. Similarity in TTA/RTA across conditions would suggest that the pretrained initialization already compresses effective data heterogeneity below the threshold where utility-based selection adds value.
