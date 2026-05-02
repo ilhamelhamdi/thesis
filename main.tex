@@ -97,9 +97,10 @@
 \fi
 
 % Uncomment to override  the `A preprint' in the header
-%\renewcommand{\headeright}{Technical Report}
+\renewcommand{\headeright}{Universitas Indonesia}
 %\renewcommand{\undertitle}{Technical Report}
-\renewcommand{\shorttitle}{\textit{arXiv} Template}
+% \renewcommand{\shorttitle}{\textit{arXiv} Template}
+\renewcommand{\shorttitle}{}
 
 %%% Add PDF metadata to help others organize their library
 %%% Once the PDF is generated, you can check the metadata with
@@ -123,8 +124,7 @@ pdfkeywords={Client Selection, Federated Learning, LoRA},
 
 \subsection{Background}
 
-The way foundation models reach end users is changing. Hospitals want models fine-tuned on clinical notes they cannot share. Enterprises want models adapted to internal documents that must stay
-on-premises. Mobile keyboards want to personalize to individual typing habits without uploading private messages to a server. In each case, the data is distributed, private, and cannot be centralized. Federated Learning (FL) \cite{FedAvg} was built for exactly this situation: train a shared model by exchanging gradients, never raw data, coordinated by a central server across a heterogeneous population of clients.
+Pre-trained language models have demonstrated strong performance across a wide range of tasks, but deploying them in practice often requires adaptation to domain-specific data that is sensitive, proprietary, or legally restricted from leaving the organization that holds it \cite{FedLoRASurvey2025}. Clinical institutions, enterprises, and mobile device manufacturers each face variants of the same constraint: the data needed to improve the model cannot be centralized. Federated Learning (FL) \cite{FedAvg} was developed for exactly this setting, a central server coordinates training across a heterogeneous population of clients by exchanging model updates rather than raw data, so that each client's data remains local throughout training.
 
 The problem is that fine-tuning a modern foundation model is expensive. A model with hundreds of millions to billions of parameters produces gradient updates that are too large to transmit over typical networks in any reasonable time, and requires more memory than most edge devices can provide. Parameter-Efficient Fine-Tuning (PEFT) methods address these concerns. Among PEFT methods, Low-Rank Adaptation (LoRA) \cite{LoRA} has become the most widely used. By freezing the base model and injecting trainable low-rank matrices into each weight matrix, LoRA reduces the trainable parameter count to less than 1\% of the total. Only these adapter weights are exchanged between clients and server each round, shrinking the per-round communication payload by roughly one to two orders of magnitude relative to full-parameter training \cite{LoRA}.
 
