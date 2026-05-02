@@ -169,37 +169,6 @@
   url           = {https://arxiv.org/abs/2506.00743}
 }
 
-
-@misc{FedQuad2025,
-  title         = {FedQuad: Adaptive Layer-wise LoRA Deployment and Activation Quantization for Federated Fine-Tuning},
-  author        = {Rukuo Li and Jianchun Liu and Hongli Xu and Liusheng Huang},
-  year          = {2025},
-  eprint        = {2506.01001},
-  archiveprefix = {arXiv},
-  primaryclass  = {cs.DC},
-  url           = {https://arxiv.org/abs/2506.01001}
-}
-
-@misc{FedPipe2024,
-  title         = {Automated Federated Pipeline for Parameter-Efficient Fine-Tuning of Large Language Models},
-  author        = {Zihan Fang and Zheng Lin and Zhe Chen and Xianhao Chen and Yue Gao and Yuguang Fang},
-  year          = {2024},
-  eprint        = {2404.06448},
-  archiveprefix = {arXiv},
-  primaryclass  = {cs.LG},
-  url           = {https://arxiv.org/abs/2404.06448}
-}
-
-@misc{FLASC2024,
-  title         = {Federated LoRA with Sparse Communication},
-  author        = {Kevin Kuo and Arian Raje and Kousik Rajesh and Virginia Smith},
-  year          = {2024},
-  eprint        = {2406.05233},
-  archiveprefix = {arXiv},
-  primaryclass  = {cs.LG},
-  url           = {https://arxiv.org/abs/2406.05233}
-}
-
 @misc{MetaFLPretrain2023,
   title         = {Where to Begin? On the Impact of Pre-Training and Initialization in Federated Learning},
   author        = {John Nguyen and Jianyu Wang and Kshitiz Malik and Maziar Sanjabi and Michael Rabbat},
@@ -210,24 +179,16 @@
   url           = {https://arxiv.org/abs/2206.15387}
 }
 
-@misc{NeyshaburTransfer2020,
-  title         = {What is being transferred in transfer learning?},
-  author        = {Behnam Neyshabur and Hanie Sedghi and Chiyuan Zhang},
-  year          = {2021},
-  eprint        = {2008.11687},
-  archiveprefix = {arXiv},
-  primaryclass  = {cs.LG},
-  url           = {https://arxiv.org/abs/2008.11687}
-}
-
-@misc{FedRank2024,
-  title         = {Ranking-based Client Selection with Imitation Learning for Efficient Federated Learning},
-  author        = {Chunlin Tian and Zhan Shi and Xinpeng Qin and Li Li and Chengzhong Xu},
-  year          = {2024},
-  eprint        = {2405.04122},
-  archiveprefix = {arXiv},
-  primaryclass  = {cs.LG},
-  url           = {https://arxiv.org/abs/2405.04122}
+@inproceedings{FedRank2024,
+  title     = {Ranking-based Client Imitation Selection for Efficient Federated Learning},
+  author    = {Chunlin Tian and Zhan Shi and Xinpeng Qin and Li Li and Chengzhong Xu},
+  booktitle = {Proceedings of the 41st International Conference on Machine Learning},
+  pages     = {48211--48225},
+  year      = {2024},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {235},
+  publisher = {PMLR},
+  url       = {https://arxiv.org/abs/2405.04122}
 }
 
 @inproceedings{FAVOR2020,
@@ -285,38 +246,47 @@
   url           = {https://arxiv.org/abs/1905.00537}
 }
 
+% ---------------------------------------------------------------
+% Four entries that were missing from the original bibliography
+% ---------------------------------------------------------------
 
-@misc{BoolQ,
-  title         = {BoolQ: Exploring the Surprising Difficulty of Natural Yes/No Questions},
-  author        = {Christopher Clark and Kenton Lee and Ming-Wei Chang and Tom Kwiatkowski and Michael Collins and Kristina Toutanova},
-  year          = {2019},
-  eprint        = {1905.10044},
+
+@misc{FedScale,
+  title         = {FedScale: Benchmarking Model and System Performance of Federated Learning at Scale},
+  author        = {Fan Lai and Yinwei Dai and Sanjay S. Singapuram and Jiachen Liu and Xiangfeng Zhu and Harsha V. Madhyastha and Mosharaf Chowdhury},
+  year          = {2022},
+  eprint        = {2105.11367},
   archiveprefix = {arXiv},
-  primaryclass  = {cs.CL},
-  url           = {https://arxiv.org/abs/1905.10044}
+  primaryclass  = {cs.LG},
+  url           = {https://arxiv.org/abs/2105.11367}
 }
 
-@inproceedings{MultiRC,
-  author    = {Daniel Khashabi and Snigdha Chaturvedi and Michael Roth and Shyam Upadhyay and Dan Roth},
-  title     = {{Looking Beyond the Surface: A Challenge Set for Reading Comprehension over Multiple Sentences}},
-  booktitle = {Proc. of the Annual Conference of the Nations of the Americas Chapter of the Association for Computational Linguistics (NAACL)},
+
+@inproceedings{DirichletFL,
+  title     = {Measuring the Effects of Non-Identical Data Distribution for Federated Visual Classification},
+  author    = {Hsu, Tzu-Ming Harry and Qi, Hang and Brown, Matthew},
+  booktitle = {NeurIPS Workshop on Federated Learning for Data Privacy and Confidentiality},
+  year      = {2019},
+  eprint    = {1909.06335},
+  url       = {https://arxiv.org/abs/1909.06335}
+}
+
+@inproceedings{MNLI,
+  title     = {A Broad-Coverage Challenge Corpus for Sentence Understanding through Inference},
+  author    = {Williams, Adina and Nangia, Nikita and Bowman, Samuel R.},
+  booktitle = {Proceedings of the 2018 Conference of the North {A}merican Chapter of the Association for Computational Linguistics: Human Language Technologies},
+  pages     = {1112--1122},
   year      = {2018},
-  url       = {http://cogcomp.org/papers/2018-MultiRC-NAACL.pdf}
+  publisher = {Association for Computational Linguistics},
+  url       = {https://arxiv.org/abs/1704.05426}
 }
 
-
-@inproceedings{MedMCQA,
-  title     = {MedMCQA: A Large-scale Multi-Subject Multi-Choice Dataset for Medical domain Question Answering},
-  author    = {Pal, Ankit and Umapathi, Logesh Kumar and Sankarasubbu, Malaikannan},
-  booktitle = {Proceedings of the Conference on Health, Inference, and Learning},
-  pages     = {248--260},
-  year      = {2022},
-  editor    = {Flores, Gerardo and Chen, George H and Pollard, Tom and Ho, Joyce C and Naumann, Tristan},
-  volume    = {174},
-  series    = {Proceedings of Machine Learning Research},
-  month     = {07--08 Apr},
-  publisher = {PMLR},
-  pdf       = {https://proceedings.mlr.press/v174/pal22a/pal22a.pdf},
-  url       = {https://proceedings.mlr.press/v174/pal22a.html},
-  abstract  = {This paper introduces MedMCQA, a new large-scale, Multiple-Choice Question Answering (MCQA) dataset designed to address real-world medical entrance exam questions. More than 194k high-quality AIIMS &amp; NEET PG entrance exam MCQs covering 2.4k healthcare topics and 21 medical subjects are collected with an average token length of 12.77 and high topical diversity. Each sample contains a question, correct answer(s), and other options which requires a deeper language understanding as it tests the 10+ reasoning abilities of a model across a wide range of medical subjects &amp; topics. A detailed explanation of the solution, along with the above information, is provided in this study.}
+@misc{FedSB2025,
+  title         = {Fed-{SB}: A Silver Bullet for Extreme Communication Efficiency and Performance in (Private) Federated {LoRA} Fine-Tuning},
+  author        = {Singhal, Raghav and Ponkshe, Kaustubh and Vartak, Rohit and Varshney, Lav R. and Vepakomma, Praneeth},
+  year          = {2025},
+  eprint        = {2502.15436},
+  archiveprefix = {arXiv},
+  primaryclass  = {cs.LG},
+  url           = {https://arxiv.org/abs/2502.15436}
 }
