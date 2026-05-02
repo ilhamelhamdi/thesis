@@ -148,61 +148,55 @@ Straggler mitigation is a separate, well-established challenge in FL. Synchronou
 Together, these motivate two research questions: how do existing client selection strategies behave under Federated LoRA's compressed convergence window, particularly with respect to efficiency and participation fairness? And can a purpose-built strategy do better along both dimensions? A systematic search of the Federated LoRA literature finds no work that benchmarks FedCS, TiFL, or Oort in this setting, nor any work that addresses participation fairness as an independent evaluation criterion. This study addresses that gap.
 
 
+% ----------------------------------------------------------------
 \subsection{Research Questions}
-
-This research focuses on client selection and scheduling for Federated LoRA fine-tuning. The research questions are as follows.
+% ----------------------------------------------------------------
 
 \begin{enumerate}
-    \item \textbf{RQ1.} How do existing client selection strategies --- specifically FedCS, TiFL, and Oort --- behave under the cost structure and convergence dynamics of Federated LoRA fine-tuning, and how do their time-to-accuracy, round-to-accuracy, and participation fairness  characteristics compare to random selection?
-    
-    \item \textbf{RQ2.} Can a client selection algorithm designed for the Federated LoRA setting, accounting for the compressed convergence window, improve on the baselines in efficiency and participation fairness simultaneously?
+    \item \textbf{RQ1.} How do existing client selection strategies --- specifically FedCS, TiFL, and Oort --- behave under the convergence window of Federated LoRA fine-tuning, and how do their time-to-accuracy, round-to-accuracy, and participation fairness characteristics compare to random selection?
+
+    \item \textbf{RQ2.} Can a client selection strategy designed for the Federated LoRA setting, accounting for the compressed convergence window and its consequences for participation fairness, improve on the baselines in efficiency and participation fairness simultaneously?
 \end{enumerate}
 
+% ----------------------------------------------------------------
 \subsection{Research Predictions}
 \label{sec:predictions}
+% ----------------------------------------------------------------
 
-The problem statement motivates two specific measurable predictions about what the benchmark will find. Each is falsifiable: a null result would constitute disconfirmation.
+The problem statement motivates one primary falsifiable prediction about what the benchmark will find. A null result --- no significant difference in Jain's Fairness Index from random selection --- would constitute disconfirmation.
 
-\begin{enumerate}
-    \item[\textbf{P1.}] \textit{(Exploration efficiency mismatch.)}
-    Strategies with gradual exploration schedules --- specifically Oort --- will explore fewer unique clients within the convergence window than random selection, because their exploration budgets were calibrated for longer training runs and do not complete their intended survey before convergence. This is measured by cumulative unique clients explored at the round where the
-    target accuracy is first reached.
+\textbf{P (Participation concentration.)} Client selection strategies without automatic fairness correction adapted to short training runs will exhibit lower Jain's Fairness Index (JFI) over selection frequency than random selection by the end of training. Specifically: FedCS, which filters clients by speed and ignores data utility, will systematically exclude slow clients regardless of
+their data quality; TiFL, which restricts selection to one tier per round, will deprioritize clients in lower-selected tiers for extended periods; and Oort at its default efficiency setting ($f=0$) will concentrate selection on high-utility clients before its staleness correction has time to rebalance. The gap relative to random selection will widen under stronger statistical heterogeneity, because stronger heterogeneity correlates utility signals more tightly with client subpopulations, amplifying concentration. This is measured by JFI at the end of training and by per-client selection frequency distributions.
 
-    \item[\textbf{P2.}] \textit{(Participation concentration.)}
-    Strategies without an explicit fairness mechanism --- FedCS, TiFL, and Oort at its default efficiency setting --- will exhibit lower Jain's Fairness Index over selection frequency than random selection by the end of training, with the gap widening under stronger statistical heterogeneity. The compressed convergence window amplifies this effect because there are fewer rounds over which selection bias can naturally correct.
-\end{enumerate}
+In addition, the benchmark will report cumulative unique clients explored per strategy at the round where target accuracy is first reached. This is a secondary metric that explains the mechanism behind participation concentration. We predict that strategies with gradual exploration schedules may not survey the full client pool before convergence, contributing to concentrated selection.
 
 
-In addition to confirming or disconfirming these predictions, the benchmark will characterize the trajectory of per-client loss utility variation across rounds --- specifically, whether loss-based utility rankings remain discriminative throughout Federated LoRA fine-tuning or whether inter-client loss variation narrows early. 
 
-% This is reported as an observational finding, not a falsifiable prediction, because it informs the design of the proposed algorithm regardless of which direction the data points.
-
-
+% ----------------------------------------------------------------
 \subsection{Objectives}
-
-The objectives of this study are as follows.
+% ----------------------------------------------------------------
 
 \begin{enumerate}
-    \item Systematically evaluate FedCS, TiFL, and Oort as client selection strategies for Federated LoRA fine-tuning, measuring wall-clock time-to-accuracy, round-to-accuracy, cumulative unique clients explored, and Jain's Fairness Index across statistical heterogeneity levels.
-    
-    \item Characterize the internal mechanisms of each strategy under Federated LoRA to identify which mechanisms transfer from standard FL and which do not, with specific attention to how the cost structure shift and compressed convergence window affect each strategy's operating assumptions.
-    
-    \item Based on the findings from Objectives 1 and 2, propose a targeted client selection algorithm designed for the Federated LoRA setting. The initial design --- the Mandatory-Optional algorithm --- uses a utility-ranked client core set with a time-based round commitment, adaptive participation count, and a convergence-driven fairness weight, directly addressing the exploration efficiency and participation fairness gaps identified in the benchmark.
+    \item Systematically evaluate FedCS, TiFL, and Oort as client selection strategies for Federated LoRA fine-tuning, measuring wall-clock time-to-accuracy, round-to-accuracy, Jain's Fairness Index, and cumulative unique clients explored across statistical heterogeneity levels.
+
+    \item Characterize the internal mechanisms of each strategy under Federated LoRA to identify which transfer from standard FL and which do not, with specific attention to how the compressed convergence window affects fairness correction and straggler handling.
+
+    \item Based on the findings from Objectives 1 and 2, propose a targeted client selection algorithm designed for the Federated LoRA setting. The initial design --- the Mandatory-Optional algorithm --- addresses all three aspects of the topic: a hard straggler bound via a utility-ranked mandatory core with an explicit time threshold, convergence-efficient optional dispatch that augments participation at zero additional wall-clock cost, and a convergence-driven fairness weight that rises as the window closes rather than waiting for staleness to accumulate.
 \end{enumerate}
 
 
+% ----------------------------------------------------------------
 \subsection{Scope and Limitations}
-
-This research is conducted with the following scope.
+% ----------------------------------------------------------------
 
 \begin{itemize}
-    \item Experiments are performed on a single-cluster HPC testbed using simulation. Resource heterogeneity is simulated using real-world device traces \cite{FedScale}, with computational delays and network constraints injected to approximate device diversity. This follows standard practice in FL systems research \cite{Oort, PyramidFL}. The results may differ in a true distributed deployment.
+    \item Experiments are performed on a single-cluster HPC testbed using simulation. Resource heterogeneity is simulated by configuring network constraints and injecting computational delays to approximate real-world device diversity, using real-world device traces \cite{FedScale}. This follows standard practice in FL systems research \cite{Oort, PyramidFL}. Results may differ in a true distributed deployment.
 
-    \item The experimental setup simulates a cross-device-like population of 50 (for BoolQ) and 300 (for MNLI) heterogeneous clients. This provides a controlled setting suitable for systematic comparison of selection strategies. Generalization to full cross-device scale with larger client populations is acknowledged as a direction for future work.
+    \item The experimental setup simulates a cross-device-like population of 50 (for BoolQ) and 300 (for MNLI) heterogeneous clients. This provides a controlled setting suitable for systematic comparison of selection strategies. Generalisation to the full cross-device regime with larger client populations is acknowledged as a direction for future work.
 
-    \item The task is limited to fine-tuning ModernBERT using LoRA for text classification on two dataset: BoolQ (SuperGLUE) MNLI (GLUE). These tasks span a range of difficulty and dataset sizes. Although ModernBERT is smaller than full-scale LLMs, it retains the key property relevant to this study: the computational cost of the forward pass during LoRA fine-tuning is dominated by the frozen base model, not the adapter matrices. Generalization to larger base models (7B+ parameters) is left for future work.
+    \item The task is limited to fine-tuning ModernBERT \cite{ModernBERT} using LoRA for text classification on two datasets: BoolQ (SuperGLUE) and MNLI (GLUE). These tasks span binary and multi-class classification at two dataset scales. Generalisation to larger base models (7B+ parameters) is left for future work.
 
-    \item Fairness is evaluated primarily in terms of \textit{participation fairness}, defined as the equitability of client selection frequency across rounds, measured by Jain's Fairness Index. Model performance fairness (variance of per-client evaluation accuracy) is reported as a secondary observation but is not the primary fairness objective of this study.
+    \item Fairness is evaluated in terms of \textit{participation fairness}: the equitability of client selection frequency across rounds, measured by Jain's Fairness Index. Model performance fairness (variance of per-client evaluation accuracy) is reported as a secondary observation.
 \end{itemize}
 
 
