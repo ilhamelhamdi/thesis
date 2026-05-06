@@ -179,7 +179,7 @@ In addition, the benchmark will report cumulative unique clients explored per st
 
     \item Characterize the internal mechanisms of each strategy under Federated LoRA to identify which transfer from standard FL and which do not, with specific attention to how the compressed convergence window affects fairness correction and straggler handling.
 
-    \item Based on the findings from Objectives 1 and 2, propose a targeted client selection algorithm designed for the Federated LoRA setting. The initial design --- the Mandatory-Optional algorithm --- addresses all three aspects of the topic: a hard straggler bound via a utility-ranked mandatory core with an explicit time threshold, convergence-efficient optional dispatch that augments participation at zero additional wall-clock cost, and a convergence-driven fairness weight that rises as the window closes rather than waiting for staleness to accumulate.
+    \item Based on the findings from Objectives 1 and 2, propose and evaluate a client selection strategy designed for the Federated LoRA setting. The proposed strategy must jointly address the three dimensions identified in the benchmark: straggler mitigation without permanent exclusion of slow clients, convergence-efficient selection from available clients, and proactive participation fairness correction that is active from early rounds rather than dependent on accumulated rounds of feedback.
 \end{enumerate}
 
 
