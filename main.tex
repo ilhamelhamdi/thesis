@@ -160,19 +160,6 @@ To the best of our knowledge, no existing study benchmarks FedCS, TiFL, and Oort
     \item \textbf{RQ2.} Can a client selection strategy designed for the Federated LoRA setting, accounting for the compressed convergence window and its consequences for participation fairness, improve on the baselines in efficiency and participation fairness simultaneously?
 \end{enumerate}
 
-% ----------------------------------------------------------------
-\subsection{Research Predictions}
-\label{sec:predictions}
-% ----------------------------------------------------------------
-
-The problem statement motivates one primary falsifiable prediction about what the benchmark will find. A null result --- no significant difference in Jain's Fairness Index from random selection --- would constitute disconfirmation.
-
-\textbf{P (Participation concentration.)} Client selection strategies without automatic fairness correction adapted to short training runs will exhibit lower Jain's Fairness Index (JFI) over selection frequency than random selection by the end of training. Specifically: FedCS, which filters clients by speed and ignores data utility, will systematically exclude slow clients regardless of
-their data quality; TiFL, which restricts selection to one tier per round, will deprioritize clients in lower-selected tiers for extended periods; and Oort at its default efficiency setting ($f=0$) will concentrate selection on high-utility clients before its staleness correction has time to rebalance. The gap relative to random selection will widen under stronger statistical heterogeneity, because stronger heterogeneity correlates utility signals more tightly with client subpopulations, amplifying concentration. This is measured by JFI at the end of training and by per-client selection frequency distributions.
-
-In addition, the benchmark will report cumulative unique clients explored per strategy at the round where target accuracy is first reached. This is a secondary metric that explains the mechanism behind participation concentration. We predict that strategies with gradual exploration schedules may not survey the full client pool before convergence, contributing to concentrated selection.
-
-
 
 % ----------------------------------------------------------------
 \subsection{Objectives}
