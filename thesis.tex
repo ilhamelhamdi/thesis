@@ -136,7 +136,7 @@
 %
 % Abstrak
 %
-\addChapter{Abstrak}
+\addChapter{Abstract}
 \include{src/00-frontMatter/abstrak}
 
 \include{src/00-frontMatter/abstract}
@@ -177,7 +177,7 @@
 % Daftar Lampiran
 % Jika tidak digunakan, commment kode ini.
 %
-\addCustomListPage{\listofappendix}{\listofappendixname}
+% \addCustomListPage{\listofappendix}{\listofappendixname}
 
 
 % Kembalikan pengaturan chapter dan daftar isi ke aturan awal mulai dari halaman ini
@@ -207,12 +207,12 @@
 \clearchapter
 \include{src/01-body/bab3}
 \clearchapter
-\include{src/01-body/bab4}
-\clearchapter
-\include{src/01-body/bab5}
-\clearchapter
-\include{src/01-body/kesimpulan}
-\clearchapter
+% \include{src/01-body/bab4}
+% \clearchapter
+% \include{src/01-body/bab5}
+% \clearchapter
+% \include{src/01-body/kesimpulan}
+% \clearchapter
 
 
 %
@@ -228,23 +228,23 @@
 % Di aturan Tugas Akhir UI tahun 2017, tidak ada ketentuan khusus mengenai Glossary
 % Jika tidak digunakan, commment kode ini.
 %
-\addCustomListPage{
-	\printglossaries
-	\clearchapter
-}{\glossaryname}
+% \addCustomListPage{
+% 	\printglossaries
+% 	\clearchapter
+% }{\glossaryname}
 
 
 %
 % Lampiran
 %
-\noCAPinToC % Revert to original \addcontentsline formatting
-\begin{appendix}
-	\newcounter{pagetemp}
-	\setcounter{pagetemp}{\thepage}
-	\include{_internals/markLampiran}
-	\setcounter{page}{\thepagetemp}
-	\clearchapter
-	\include{src/99-backMatter/lampiran}
-\end{appendix}
+% \noCAPinToC % Revert to original \addcontentsline formatting
+% \begin{appendix}
+% 	\newcounter{pagetemp}
+% 	\setcounter{pagetemp}{\thepage}
+% 	\include{_internals/markLampiran}
+% 	\setcounter{page}{\thepagetemp}
+% 	\clearchapter
+% 	\include{src/99-backMatter/lampiran}
+% \end{appendix}
 
 \end{document}
