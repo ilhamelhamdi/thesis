@@ -185,15 +185,19 @@ To the best of our knowledge, no existing study benchmarks FedCS, TiFL, and Oort
 
     \item The experimental setup simulates a cross-device-like population of 50 (for BoolQ) and 300 (for MNLI) heterogeneous clients. This provides a controlled setting suitable for systematic comparison of selection strategies. Generalisation to the full cross-device regime with larger client populations is acknowledged as a direction for future work.
 
-    \item The task is limited to fine-tuning ModernBERT \cite{ModernBERT} using LoRA for text classification on two datasets: BoolQ (SuperGLUE) and MNLI (GLUE). These tasks span binary and multi-class classification at two dataset scales. Generalisation to larger base models (7B+ parameters) is left for future work.
+    \item The task is limited to fine-tuning ModernBERT \cite{ModernBERT} using LoRA for text classification on two datasets: BoolQ (SuperGLUE) and MNLI (GLUE). These tasks are chosen because they span binary and multi-class classification with different dataset scales. Generalisation to larger base models (7B+ parameters) is left for future work.
 
-    \item Fairness is evaluated in terms of \textit{participation fairness}: the equitability of client selection frequency across rounds, measured by Jain's Fairness Index and per-client selection frequency distributions.
+    \item Although the fairness term has broad meaning and aspects, we focus on \textbf{participation fairness} as it is tightly related with client selection stage in FL. It is referred as the equitability of client being selected in training rounds, which being measured by Jain's Fairness Index and per-client selection frequency distributions. There are other fairness aspects, such as performance fairnesss, group fairness, and contribution fairness \cite{TowardsFairnessAwareFederatedLearning} which we do not directly focus on. 
 \end{itemize}
 
 
 % ================================================================
-\section{Related Work}
+\section{Literature Review}
 % ================================================================
+
+The theoretical foundation of the research is established in this chapter based on relevant
+studies. The core of federated learning paradigm, parameter-efficient fine-tuning (PEFT) with LoRA mechanism, integration of PEFT LoRA and federated learning (Federated LoRA), client selection strategies principles, and related works are detailed in this chapter.  The purpose of this chapter is to provide the necessary theoretical and practical background for the research detailed in
+subsequent chapters.
 
 \subsection{Federated Learning}
 
@@ -661,7 +665,7 @@ In addition to the primary metrics, the following are logged per round for mecha
 % \printbibliography %Prints bibliography
 
 \bibliographystyle{IEEEtran}
-\bibliography{bibliography} %Import the bibliography file
+\bibliography{config/bibliography} %Import the bibliography file
 
 \end{document}
 
