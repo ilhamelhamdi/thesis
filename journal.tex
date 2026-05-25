@@ -20,6 +20,9 @@
 \usepackage{graphicx}
 % \usepackage{natbib}
 \usepackage{doi}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{multirow}
 
 \title{Client Selection, Scheduling, and Straggler Mitigation for Federated LoRA}
 
@@ -256,12 +259,13 @@ where $T_{\text{cs}}$ is client selection time, $T^d_{\mathbb{S}}$ is distributi
 \Require Candidate pool $\mathbb{K}'$, deadline $T_{\text{round}}$
 \State $\mathbb{S} \leftarrow \emptyset$; $\Theta \leftarrow 0$
 \While{$|\mathbb{K}'| > 0$}
-    \State $x \leftarrow \arg\max_{k \in \mathbb{K}'} \frac{1}{T^{\text{UD}}_{S \cup k} + t^{\text{UL}}_k + \max(0, t^{\text{UD}}_k - \Theta)}$
+    \State $x \leftarrow \arg\max_{k \in \mathbb{K}'} \frac{1}{T^{\text{d}}_{\mathbb{S} \cup k} - T^{\text{d}}_{\mathbb{S}} + t^{\text{UL}}_k + \max(0, t^{\text{UD}}_k - \Theta)}$
     \State Remove $x$ from $\mathbb{K}'$
-    \State $\Theta' \leftarrow \Theta + \max(0, t^{\text{UD}}_x - \Theta)$
-    \State $t \leftarrow T_{\text{cs}} + T^d_{\mathbb{S}} + \Theta' + T_{\text{agg}}$
+    \State $\Theta' \leftarrow \Theta + t^{\text{UL}}_x + \max(0, t^{\text{UD}}_x - \Theta)$
+    \State $t \leftarrow T_{\text{cs}} + T^d_{\mathbb{S} \cup x} + \Theta' + T_{\text{agg}}$
     \If{$t < T_{\text{round}}$}
-        \State $\Theta \leftarrow \Theta'$; add $x$ to $\mathbb{S}$
+        \State $\Theta \leftarrow \Theta'$
+        \State add $x$ to $\mathbb{S}$
     \EndIf
 \EndWhile
 \State \Return $\mathbb{S}$
@@ -269,7 +273,9 @@ where $T_{\text{cs}}$ is client selection time, $T^d_{\mathbb{S}}$ is distributi
 \end{algorithm}
 
 
-\textbf{FedCS mechanism claims:} (M1) Hard deadline exclusion eliminates straggler impact ---
+\textbf{FedCS mechanism claims:} 
+\
+(M1) Hard deadline exclusion eliminates straggler impact ---
 any client that cannot complete within $T_{\text{round}}$ is excluded, so the round is bounded
 by construction. (M2) Maximizing $|\mathbb{S}|$ under a time budget maximizes data coverage,
 which the authors argue leads to better model quality than selecting fewer clients. The
