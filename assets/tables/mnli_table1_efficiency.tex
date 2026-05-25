@@ -1,0 +1,15 @@
+\begin{table}[t]
+\centering
+\caption{Convergence, efficiency, and accuracy results on MNLI ($\alpha{=}2$, 3 seeds). $R^*$ = convergence round (patience-based early stopping on validation accuracy). RTA = rounds to target accuracy (80\%). TTA = wall-clock time to target (hours). MRD = mean round duration to $R^*$ (seconds). Best values per column in \textbf{bold}.}
+\label{tab:mnli_efficiency}
+\begin{tabular}{lcccccc}
+\toprule
+Strategy & $R^*$ & RTA & TTA (h) & MRD (s) & Acc@$R^*$ & Best Acc \\
+\midrule
+Random & $56.3 \pm 2.5$ & \textbf{$25.3 \pm 1.2$} & $9.02 \pm 0.22$ & $489 \pm 11$ & \textbf{$0.8376 \pm 0.0020$} & \textbf{$0.8534 \pm 0.0028$} \\
+FedCS & $59.0 \pm 3.6$ & $36.3 \pm 3.4$ & \textbf{$3.16 \pm 0.36$} & \textbf{$198 \pm 3$} & $0.8148 \pm 0.0113$ & $0.8319 \pm 0.0045$ \\
+TiFL & $61.0 \pm 3.6$ & $28.3 \pm 1.9$ & $5.70 \pm 1.64$ & $485 \pm 42$ & $0.8291 \pm 0.0045$ & $0.8453 \pm 0.0016$ \\
+Oort & $59.3 \pm 3.3$ & $27.0 \pm 0.8$ & $9.79 \pm 0.41$ & $406 \pm 2$ & $0.8248 \pm 0.0110$ & $0.8484 \pm 0.0012$ \\
+\bottomrule
+\end{tabular}
+\end{table}

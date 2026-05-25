@@ -1,0 +1,26 @@
+\begin{table}[t]
+\centering
+\caption{Cross-heterogeneity benchmark summary on MNLI. $\alpha{=}0.5$ (high non-IID), $\alpha{=}2$ (moderate non-IID), IID. FedCS RTA under $\alpha{=}0.5$ is not reported (target accuracy not reached). IID condition uses 1 seed; all others use 3 seeds (mean $\pm$ std).}
+\label{tab:mnli_cross_alpha}
+\begin{tabular}{llccccccc}
+\toprule
+Strategy & Heterogeneity & RTA & TTA (h) & Best Acc & JFI@$R^*$ & $\Delta$JFI & Never Sel. \\
+\midrule
+Random & $\alpha{=}0.5$ & $38.0 \pm 7.8$ & $20.69 \pm 5.34$ & $0.8345 \pm 0.0077$ & $0.858 \pm 0.013$ & $+0.054 \pm 0.011$ & $1 \pm 1$ \\
+ & $\alpha{=}2$ & $25.3 \pm 1.2$ & $9.02 \pm 0.22$ & $0.8534 \pm 0.0028$ & $0.856 \pm 0.008$ & $+0.057 \pm 0.006$ & $1 \pm 1$ \\
+ & IID & $28.0$ & $9.40$ & $0.8470$ & $0.883$ & $+0.033$ & $0$ \\
+\midrule
+FedCS & $\alpha{=}0.5$ & \textemdash & \textemdash & $0.7918 \pm 0.0025$ & $0.216 \pm 0.001$ & $+0.006 \pm 0.005$ & $218 \pm 4$ \\
+ & $\alpha{=}2$ & $36.3 \pm 3.4$ & $3.16 \pm 0.36$ & $0.8319 \pm 0.0045$ & $0.212 \pm 0.002$ & $+0.002 \pm 0.001$ & $219 \pm 1$ \\
+ & IID & $26.0$ & $2.50$ & $0.8457$ & $0.213$ & $+0.002$ & $220$ \\
+\midrule
+TiFL & $\alpha{=}0.5$ & $38.0 \pm 7.5$ & $7.19 \pm 1.31$ & $0.8300 \pm 0.0047$ & $0.731 \pm 0.015$ & $+0.224 \pm 0.017$ & $24 \pm 19$ \\
+ & $\alpha{=}2$ & $28.3 \pm 1.9$ & $5.70 \pm 1.64$ & $0.8453 \pm 0.0016$ & $0.753 \pm 0.031$ & $+0.200 \pm 0.030$ & $14 \pm 9$ \\
+ & IID & $23.0$ & $4.01$ & $0.8525$ & $0.803$ & $+0.155$ & $5$ \\
+\midrule
+Oort & $\alpha{=}0.5$ & $43.3 \pm 8.7$ & $20.88 \pm 2.57$ & $0.8329 \pm 0.0037$ & $0.810 \pm 0.016$ & $+0.034 \pm 0.018$ & $0$ \\
+ & $\alpha{=}2$ & $27.0 \pm 0.8$ & $9.79 \pm 0.41$ & $0.8484 \pm 0.0012$ & $0.833 \pm 0.014$ & $+0.026 \pm 0.007$ & $0$ \\
+ & IID & $28.0$ & $8.61$ & $0.8480$ & $0.853$ & $+0.058$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
