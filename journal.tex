@@ -140,15 +140,16 @@ With LoRA fine tuning integration into federated settings (Federated LoRA), many
 
 \subsection{Problem Statement}
 
-The existing client selection strategies in federated learning, such as FedCS, TiFL, and Oort, were designed and evaluated in standard FL, where the training typically starts from randomly initialized models, with the number of training rounds ranging from hundreds to thousands. By contrast, Federated LoRA takes a pre-trained model as its starting point for training. A study by Nguyen J. et al. \cite{MetaWhereToBegin2023} have confirmed that this setting can cut the number of training rounds and shorten the convergence period. This means existing strategies are now operating in quite different conditions from where they were tested and evaluated. How they actually behave under this shift has not been comprehensively studied.
+The existing client selection strategies in federated learning, such as FedCS, TiFL, and Oort, were designed and evaluated in standard FL, where the training typically starts from randomly initialized models and runs
+for hundreds to thousands of rounds. By contrast, Federated LoRA takes a pre-trained model as its starting point for training. A study by Nguyen J. et al. \cite{MetaWhereToBegin2023} have confirmed that this setting can cut the number of training rounds and shorten the convergence period. This means existing strategies are now operating in different conditions from where they were tested and evaluated. How they actually behave under this shift has not been comprehensively studied.
 
-Each of these strategies was designed to excel on a particular axis. FedCS \cite{FedCS} prioritizes fast clients to keep round duration short. TiFL \cite{TiFL} groups clients by speed to create homogenous tiers with an adaptive tier selection mechanism that aims to balance efficiency and participation. Oort \cite{Oort} selects clients by jointly consider statistical utility and system utility to speed up convergence. Whether these strengths actually hold under Federated LoRA is not obvious, and it has not been tested. To answer this, we need to evaluate them across dimensions that FL practitioners actually care about.
+Each of these strategies was designed to excel on a particular aspect. FedCS \cite{FedCS} prioritizes fast clients to keep round duration short. TiFL \cite{TiFL} groups clients by speed to create homogenous tiers with an adaptive tier selection mechanism that aims to balance efficiency and participation. Oort \cite{Oort} selects clients by jointly consider statistical utility and system utility to speed up convergence. Whether these strengths actually hold under Federated LoRA is not obvious, and it has not been tested. To answer this, we need to evaluate them across dimensions that FL practitioners actually care about.
 
 From the training process perspective, practitioners want the training to finish quickly. This means keeping per-round wall-clock time short and reaching good accuracy in as few communication rounds as possible, since both directly reduce compute and communication cost. Beyond efficiency concern, practitioners also concern about participation fairness. Clients who contribute their data and resources to the federation reasonably expect to be included in the training process. When the same clients are persistently excluded, they may disengage from the system, which threatens its long-term sustainability \cite{FairFedCS}. From the deployment perspective, what ultimately matters is final global model performance on the downstream task. 
 
-Among these concerns, participation fairness is where the compressed convergence window has the most direct consequence, and it is the prediction this study is set up to test. Participation fairness, which is referred as equitable inclusion of clients across rounds, is closely tied to model performance. A strategy that systematically favors certain clients is effectively training on a biased subset of data, which under non-IID distribution can hurt generalization for clients that are rarely or never selected. Some strategies include mechanisms designed to correct this imbalance gradually over the course of training. Under the shorter runs of Federated LoRA, training may converge before these mechanisms have enough rounds to act. So, the fairness measured at the practical stopping point may be substantially worse than what these strategies would reach in a longer standard FL run. Whether this is what actually happens is a central empirical question of this work.
+Among these concerns, we hypothesize that participation fairness is where the compressed convergence window has the most direct consequence. Participation fairness, which is referred as equitable inclusion of clients across rounds, is closely tied to model performance. A strategy that systematically favors certain clients is effectively training on a biased subset of data, which under non-IID distribution can hurt generalization for clients that are rarely or never selected. Some strategies include mechanisms designed to correct this imbalance gradually over the training rounds. Under the shorter runs of Federated LoRA, training may converge before these mechanisms have enough rounds to act. So, the fairness measured at the practical stopping point may be substantially worse than what these strategies would reach in a longer standard FL run. Whether this is what actually happens is one of questions this work is trying to answer.
 
-To the best of our knowledge, no existing study benchmarks FedCS, TiFL, and Oort in the Federated LoRA setting, and none treats participation fairness as a primary evaluation criterion alongside efficiency. This study fills both gaps. Given the scope of this thesis, the focus is on the benchmark evaluation across the four dimensions described above. The systematic characterization of how and why each strategy behaves differently under Federated LoRA is the main contribution of this work.
+To the best of our knowledge, no existing study benchmarks FedCS, TiFL, and Oort in the Federated LoRA setting, and none treats participation fairness as a primary evaluation criterion alongside efficiency. This study fills both gaps. Given the scope of this thesis, the focus is on the benchmark evaluation across the four dimensions described above. The systematic characterization of how and why each strategy behaves differently under Federated LoRA is also the main contribution of this work.
 
 
 % ----------------------------------------------------------------
@@ -158,7 +159,7 @@ To the best of our knowledge, no existing study benchmarks FedCS, TiFL, and Oort
 \begin{enumerate}
     \item \textbf{RQ1.} How do FedCS, TiFL, and Oort perform as client selection strategies under Federated LoRA in terms of wall-clock efficiency, round efficiency, final model accuracy, and participation fairness compared to random selection?
     
-    \item \textbf{RQ2.} Which mechanisms of existing strategies transfer from standard FL to the Federated LoRA setting, and which do not, in terms of straggler handling, fairness correction, statistical utility?
+    \item \textbf{RQ2.} Which mechanisms of these strategies transfer from standard FL to the Federated LoRA setting, and which do not?
 \end{enumerate}
 
 
@@ -167,11 +168,9 @@ To the best of our knowledge, no existing study benchmarks FedCS, TiFL, and Oort
 % ----------------------------------------------------------------
 
 \begin{enumerate}
-    \item Systematically evaluate FedCS, TiFL, and Oort as client selection strategies for Federated LoRA fine-tuning by measuring wall-clock time-to-accuracy, round-to-accuracy, final model accuracy, Jain's Fairness Index, and cumulative unique clients explored across statistical heterogeneity levels.
+    \item Systematically evaluate FedCS, TiFL, and Oort as client selection strategies for Federated LoRA by measuring wall-clock time-to-accuracy, round-to-accuracy, final model accuracy, Jain's Fairness Index, and cumulative unique clients explored across statistical heterogeneity levels.
 
     \item Characterize the internal mechanisms of each strategy under Federated LoRA to identify which transfer from standard FL and which do not, with specific attention to how the compressed convergence window affects fairness correction and straggler handling.
-
-    % \item Based on the findings from Objectives 1 and 2, propose and evaluate a client selection strategy designed for the Federated LoRA setting. The proposed strategy must jointly address the three dimensions identified in the benchmark: straggler mitigation without permanent exclusion of slow clients, convergence-efficient selection from available clients, and proactive participation fairness correction that is active from early rounds rather than dependent on accumulated rounds of feedback.
 \end{enumerate}
 
 
@@ -184,7 +183,7 @@ To the best of our knowledge, no existing study benchmarks FedCS, TiFL, and Oort
 
     \item The experimental setup simulates a cross-device-like population of 300 heterogeneous clients for MNLI. This provides a controlled setting for systematic comparison of selection strategies. Generalisation to larger client populations is left for future work.
 
-    \item The benchmark task is text classification using ModernBERT \cite{ModernBERT} with LoRA on MNLI (GLUE) \cite{GLUE}, covering three-class sentence-pair classification. Generalisation to larger base models (7B+ parameters) is left for future work.
+    \item The benchmark task is text classification using ModernBERT \cite{ModernBERT} with LoRA on MNLI (GLUE benchmark) \cite{GLUE}, covering three-class sentence-pair classification. Generalisation to larger base models (7B+ parameters) is left for future work.
 
     \item Although the fairness term has broad meaning and aspects, we focus on \textbf{participation fairness} as it is tightly related with client selection stage in FL. It is referred as the equitability of client being selected in training rounds, which being measured by Jain's Fairness Index and per-client selection frequency distributions. There are other fairness aspects, such as performance fairnesss, group fairness, and contribution fairness \cite{TowardsFairnessAwareFederatedLearning} which we do not directly address. 
 \end{itemize}
