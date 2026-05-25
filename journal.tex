@@ -274,33 +274,22 @@ where $T_{\text{cs}}$ is client selection time, $T^d_{\mathbb{S}}$ is distributi
 
 
 \textbf{FedCS mechanism claims:} 
-\
-(M1) Hard deadline exclusion eliminates straggler impact ---
-any client that cannot complete within $T_{\text{round}}$ is excluded, so the round is bounded
-by construction. (M2) Maximizing $|\mathbb{S}|$ under a time budget maximizes data coverage,
-which the authors argue leads to better model quality than selecting fewer clients. The
-tradeoff is that data quality is ignored entirely; slow clients may be systematically excluded
-across all rounds with no correction mechanism.
+\begin{itemize}
+\item (M1) FedCS's hard deadline exclusion eliminates straggler impact. Any client that cannot complete within $T_{\text{round}}$ is excluded, so the round is bounded by construction. 
+\item (M2) Maximizing $|\mathbb{S}|$ under a time budget maximizes data coverage, which the authors argue leads to better model quality than selecting fewer clients. The tradeoff is that data quality is ignored entirely, while slow clients may be systematically excluded across all rounds with no correction mechanism.
+\end{itemize}
 
 \subsubsection{TiFL}
 
-\textbf{TiFL} \cite{TiFL} takes a tier-based approach. It first profiles all clients by their
-training latency and groups them into $m$ tiers. In each round, the scheduler selects exactly
-one tier and then randomly samples $K$ clients from that tier. By keeping round cohorts
-homogeneous in speed, TiFL avoids within-round straggler waits without requiring per-round
-resource estimation.
+\textbf{TiFL} \cite{TiFL} takes a tier-based approach. It first profiles all clients by their training latency and groups them into $m$ tiers. In each round, the scheduler selects exactly one tier and then randomly samples $K$ clients from that tier. By keeping selected clients in each round homogeneous in speed, TiFL avoids within-round straggler waits without requiring per-round resource estimation.
 
-TiFL's key contribution is the adaptive tier selection algorithm (Algorithm~\ref{alg:tifl}),
-which adjusts tier selection probabilities based on per-tier accuracy. Tiers with lower
-accuracy receive higher probability, correcting distributional bias over time. A Credits
-mechanism limits how many times slower tiers can be selected, enforcing a soft upper bound on
-total training time.
+TiFL's key contribution is the adaptive tier selection algorithm (Algorithm~\ref{alg:tifl}), which adjusts tier selection probabilities based on per-tier accuracy. Tiers with lower accuracy receive higher probability, correcting distributional bias over time. A Credits mechanism limits how many times slower tiers can be selected, enforcing a soft upper bound on total training time.
 
 \begin{algorithm}[h]
 \caption{TiFL: Adaptive Tier Selection (Algorithm 2 in \cite{TiFL})}
 \label{alg:tifl}
 \begin{algorithmic}[1]
-\Require Tiers $\tau$, interval $I$, test data per tier $\textit{TestData}_t$
+\Require $\tau$: Set of tiers, $Credits_t$: credits of tier $t$, $I$: interval of changing probabilities, $\textit{TestData}_t$: evaluation data of tier $t$,  $t$ $A^r_t$: test accuracy of tier $t$ at round $r$
 \State Initialize: equal probabilities $\frac{1}{|\tau|}$ for each tier; Credits$_t \leftarrow C_{\max}$
 \For{each round $r = 0$ to $N-1$}
     \If{$r \bmod I = 0$ and $r \geq I$}
