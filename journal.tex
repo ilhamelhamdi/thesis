@@ -226,11 +226,12 @@ A consistent observation across these works is that all of them use random unifo
 
 \subsection{Client Selection in Federated Learning}
 
-Existing client selection methods fall into two broad categories: heuristic-based and learning-based \cite{FedRank2024}. Heuristic-based approaches use fixed selection rules driven by explicit signals such as client latency, data size, or training loss. Learning-based approaches train a policy via reinforcement or imitation learning \cite{FAVOR2020, FedRank2024}. This research focuses on heuristic-based approaches because their selection rules are fixed and inspectable, which is essential for characterizing which mechanisms transfer from standard FL to Federated LoRA. Learning-based approaches are left as future work.
+Existing client selection methods fall into two broad categories: heuristic-based and learning-based \cite{FedRank2024}. Heuristic-based approaches use fixed selection rules driven by explicitly hand-developed signals such as client latency, data size, or training loss. Learning-based approaches train a policy via reinforcement or imitation learning \cite{FAVOR2020, FedRank2024}. This research focuses on heuristic-based approaches because their selection rules are fixed and inspectable, which is essential for characterizing which mechanisms transfer from standard FL to Federated LoRA. Learning-based approaches are left as future work.
 
 A parallel line of work addresses stragglers through asynchronous FL protocols, where the server aggregates updates as they arrive rather than waiting for all selected clients. FedBuff \cite{FedBuff2022} buffers updates across rounds, and SAFA \cite{SAFA} stratifies clients for semi-asynchronous aggregation. These approaches relax synchronous round semantics and are complementary to the synchronous selection strategies studied here. This research focuses exclusively on synchronous FL.
+\todo{move above paragraph to the federated learning subsection. The asynchronous FL is more appropriate to be stated as complementary approach compared synchronous FL in straggler mitigation. However it introduce more challenge like staleness update etc}
 
-Participation fairness in client selection has received increasing attention. Power-of-Choice \cite{PowerOfChoice} provides the first convergence analysis of biased client selection, establishing formally that selection bias produces a persistent solution bias in the convergence point. Subsequent work has proposed fairness-aware mechanisms, including selection schemes with explicit participation guarantees \cite{E3CS2021} and long-term strategies that enforce individual fairness constraints across rounds \cite{FullParticipation2024}.  However, none of these has been studied under the compressed convergence window of Federated LoRA.
+Participation fairness in client selection has received increasing attention. Power-of-Choice \cite{PowerOfChoice} provides the first convergence analysis of biased client selection, establishing formally that selection bias produces a persistent solution bias in the convergence point. Subsequent work has proposed fairness-aware mechanisms, including selection schemes with contribution-based participation \cite{FairFedCS} and long-term strategies that enforce individual fairness constraints across rounds \cite{FullParticipation2024}.  However, none of these has been studied under the compressed convergence window of Federated LoRA.
 
 \subsection{Baseline Client Selection Strategies and Their Mechanism Claims}
 \label{sec:baselines}
@@ -239,18 +240,14 @@ These three algorithms, FedCS, TiFL, and Oort, represent the three canonical par
 
 \subsubsection{FedCS}
 
-\textbf{FedCS} \cite{FedCS} was among the first to formulate client selection as an explicit
-optimization problem. Operating in a Mobile Edge Computing (MEC) environment, FedCS
-formulates client selection as maximizing the number of selected clients $|\mathbb{S}|$
+\textbf{FedCS} \cite{FedCS} was among the first to formulate client selection as an explicit optimization problem. Operating in a Mobile Edge Computing (MEC) environment, FedCS formulates client selection as maximizing the number of selected clients $|\mathbb{S}|$
 subject to a round deadline $T_{\text{round}}$:
 \[
     \max_{\mathbb{S}} \; |\mathbb{S}| \quad \text{s.t.} \quad
     T_{\text{round}} \geq T_{\text{cs}} + T^d_{\mathbb{S}} + \Theta_{|\mathbb{S}|} + T_{\text{agg}}
 \]
-where $T_{\text{cs}}$, $T^d_{\mathbb{S}}$, $\Theta_{|\mathbb{S}|}$, and $T_{\text{agg}}$ are
-the client selection, distribution, update-and-upload, and aggregation times respectively.
-Its greedy algorithm iteratively adds the client consuming the least additional time until
-the deadline would be exceeded. This is summarized in Algorithm~\ref{alg:fedcs}.
+where $T_{\text{cs}}$ is client selection time, $T^d_{\mathbb{S}}$ is distribution time, $\Theta_{|\mathbb{S}|}$ is update (local training) and upload time, and $T_{\text{agg}}$ is aggregation time. Its greedy algorithm iteratively adds the client consuming the least additional time until the deadline would be exceeded. This is summarized in Algorithm~\ref{alg:fedcs}.
+
 
 \begin{algorithm}[h]
 \caption{FedCS: Greedy Client Selection (Algorithm 3 in \cite{FedCS})}
@@ -270,6 +267,7 @@ the deadline would be exceeded. This is summarized in Algorithm~\ref{alg:fedcs}.
 \State \Return $\mathbb{S}$
 \end{algorithmic}
 \end{algorithm}
+
 
 \textbf{FedCS mechanism claims:} (M1) Hard deadline exclusion eliminates straggler impact ---
 any client that cannot complete within $T_{\text{round}}$ is excluded, so the round is bounded
