@@ -654,9 +654,9 @@ All results presented here come from MNLI with $N = 300$ clients, $K = 30$ selec
 
 Figure~\ref{fig:acc_round} shows accuracy versus round on MNLI at $\alpha = 2$, the primary benchmark condition. All four strategies converge rapidly due to the pre-trained initialization, reaching useful accuracy within 30--40 rounds. Beyond that, the trajectories plateau and differences between strategies are small in the round domain. As we show next, the interesting differences emerge in wall-clock time, per-round cost, and participation equity rather than in accuracy trajectory alone.
 
-\begin{figure}[t]
+\begin{figure}[h]
     \centering
-    \includegraphics[width=0.7\linewidth]{assets/figures/g1_acc_round}
+    \includegraphics[width=0.8\linewidth]{assets/figures/g1_acc_round}
     \caption{Accuracy versus communication round on MNLI ($\alpha = 2$). Solid lines show mean accuracy over three seeds; shaded bands show $\pm 1$ standard deviation. Vertical dotted lines mark the mean $R^*$ for each strategy.}
     \label{fig:acc_round}
 \end{figure}
