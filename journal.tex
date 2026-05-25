@@ -204,6 +204,8 @@ Federated Learning (FL) was introduced by McMahan et al.\ \cite{FedAvg} as a dis
 
 A central challenge is the system and statistical heterogeneity inherent in any large-scale client population \cite{kairouz2021advancesopenproblemsfederated}. In synchronous FL, every selected client must return its update before the server can aggregate, so the slowest selected client determines the round's wall-clock duration --- the straggler problem. Under non-IID data partitioning, gradient directions diverge across clients (client drift), slowing convergence \cite{FedProx}. These two forms of heterogeneity are the primary targets of client selection research.
 
+\todo{rewrite above direct paragraph about challenges. Describe the system heterogeneity and statistical heterogeneity quite comprehensively.}
+
 
 \subsection{Parameter-Efficient Fine-Tuning with LoRA}
 
@@ -213,7 +215,7 @@ the start of training, while only $A$ is initialized randomly.
 
 \subsection{Federated Fine-Tuning with LoRA}
 
-Parameter-efficient fine-tuning has grown rapidly in the federated setting since 2023. The Federated LoRA survey \cite{FedLoRASurvey2025} provides a taxonomy organized around three concerns: aggregation correctness, rank heterogeneity, and initialization. FFA-LoRA \cite{FFALoRA} freezes the $A$ matrices and trains only $B$, removing the mathematical inexactness of naively averaging both. FedSA-LoRA \cite{FedSALoRA} treats $A$ as capturing general knowledge and $B$ as capturing client-specific knowledge, sharing only $A$ globally. HetLoRA \cite{HetLoRA} was the first to support heterogeneous ranks across clients, using zero-padding for alignment. FlexLoRA \cite{FlexLoRA} refines this with server-side SVD to redistribute a full-size synthesized weight matrix back to clients at their respective ranks.
+Parameter-efficient fine-tuning has grown rapidly in the federated setting since 2023 \todo{review whether stating year is considered best practice in writing article}. A Federated LoRA survey \cite{FedLoRASurvey2025} provides a taxonomy organized around three concerns: aggregation correctness, rank heterogeneity, and initialization. FFA-LoRA \cite{FFALoRA} freezes the $A$ matrices and trains only $B$, removing the mathematical inexactness of naively averaging both. FedSA-LoRA \cite{FedSALoRA} treats $A$ as capturing general knowledge and $B$ as capturing client-specific knowledge, sharing only $A$ globally. HetLoRA \cite{HetLoRA} was the first to support heterogeneous ranks across clients, using zero-padding for alignment. FlexLoRA \cite{FlexLoRA} refines this with server-side SVD to redistribute a full-size synthesized weight matrix back to clients at their respective ranks.
 
 \todo{Add illustration of how the gradient update work in Federated LoRA, showing the frozen parameter stay sit on client & trainable LoRA parameter that exchanged between client and server}
 
