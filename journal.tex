@@ -204,11 +204,21 @@ The theoretical foundation of the research is established in this chapter based 
 
 Federated Learning (FL) was introduced by McMahan et al.\ \cite{FedAvg} as a distributed learning paradigm that trains a shared model across decentralized devices without requiring raw data to leave the client. A central server coordinates training by iteratively distributing the current global model to a subset of clients, collecting their locally computed updates, and aggregating them. This process repeats until the model reaches a target performance.
 
-\todo{Add detailed FL mechanism diagram and the optimization formula from FedAvg}
+% TODO: Insert FL round diagram here (global model distribution → local training
+% → update aggregation → next round). A single figure is sufficient.
 
-A central challenge is the system and statistical heterogeneity inherent in any large-scale client population \cite{kairouz2021advancesopenproblemsfederated}. In synchronous FL, every selected client must return its update before the server can aggregate, so the slowest selected client determines the round's wall-clock duration --- the straggler problem. Under non-IID data partitioning, gradient directions diverge across clients (client drift), slowing convergence \cite{FedProx}. These two forms of heterogeneity are the primary targets of client selection research.
+Standard FL solves the global objective
+\begin{equation}
+    \min_{w}\; F(w) = \sum_{k=1}^{N} \frac{n_k}{n}\, F_k(w),
+    \qquad
+    F_k(w) = \frac{1}{n_k} \sum_{\xi \in \mathcal{D}_k} \ell(w;\, \xi)
+    \label{eq:fedavg_obj}
+\end{equation}
+where $N$ is the number of clients, $n_k = |\mathcal{D}_k|$ is the local dataset size, $n = \sum_k n_k$, and $\ell(w;\xi)$ is the per-sample loss. FedAvg approximates this by iterating over communication rounds. At each round, the server sends the current global $w$ to the selected clients, each client updates $w$ locally for $E$ epochs via SGD on its own $\mathcal{D}_k$, and the server aggregates the returned updates by weighted average.
 
-\todo{rewrite above direct paragraph about challenges. Describe the system heterogeneity and statistical heterogeneity quite comprehensively.}
+Two forms of heterogeneity are inherent in large-scale FL deployments and are the primary challenge of client selection research \cite{kairouz2021advancesopenproblemsfederated}. \textit{System heterogeneity} refers to variation in clients' hardware capability, memory, network bandwidth, and real-time availability. In a cross-device setting, the client population may span data-center servers, consumer laptops, and low-end mobile devices, with compute latency and bandwidth differing by orders of magnitude. In synchronous FL, the server must wait for every selected client before aggregating, so the round's wall-clock time is determined by the slowest selected client. This is the straggler problem, and it is the primary efficiency bottleneck under system heterogeneity. \textit{Statistical heterogeneity} refers to variation in local data distributions across clients. Each client's data reflects its own usage patterns and context: label distributions, feature distributions, and dataset sizes can all differ significantly. This violates the IID assumption and causes gradient directions to diverge across clients (client drift), which slows convergence and can degrade final model performance \cite{FedProx, seo2025understandingfederatedlearningiid}. In practice both forms of heterogeneity may co-exist, meaning the same clients that have unusual data distributions may also have unusual hardware profiles.
+
+A complementary line of work addresses the straggler problem through asynchronous FL protocols, where the server aggregates updates as they arrive rather than waiting for all selected clients to complete. Representative examples include FedBuff \cite{FedBuff2022}, which buffers asynchronous updates across rounds, and SAFA \cite{SAFA}, which stratifies clients for semi-asynchronous aggregation. While these approaches remove the hard synchronization barrier, they introduce staleness: a client's update is computed on a model version that may be several rounds behind the current global model, which can slow convergence and complicate analysis. This work focuses exclusively on synchronous FL, where round semantics are well-defined.
 
 
 \subsection{Parameter-Efficient Fine-Tuning with LoRA}
@@ -220,11 +230,25 @@ the start of training, while only $A$ is initialized randomly.
 
 \subsection{Federated Fine-Tuning with LoRA}
 
-\todo{Start this section with general workflow of Federated Lora (quite same with standard FL, only differs in the model exchange) and the overall objective formula of Federated Lora}
+% TODO: Insert Federated LoRA workflow figure here. The figure should show:
+% frozen base model (W_0) sitting on each client, trainable LoRA adapter (A, B)
+% that is sent to the server each round, and the aggregated adapter returned.
+% A single diagram contrasting full fine-tuning exchange vs. adapter exchange
+% is sufficient.
 
-\todo{Add illustration of how the gradient update work in Federated LoRA, showing the frozen parameter stay sit on client & trainable LoRA parameter that exchanged between client and server}
+Federated LoRA follows the same synchronous round structure as standard FL but differs in what is exchanged. The frozen base model $W_0$ is loaded once at initialisation and never transmitted again. Only the low-rank adapter matrices $A$ and $B$ are communicated each round. The global objective becomes as follows.
 
-Parameter-efficient fine-tuning has grown rapidly in the federated setting since 2023 \todo{review whether stating year is considered best practice in writing article}. A Federated LoRA survey \cite{FedLoRASurvey2025} provides a taxonomy organized around three concerns: aggregation correctness, rank heterogeneity, and initialization. FFA-LoRA \cite{FFALoRA} freezes the $A$ matrices and trains only $B$, removing the mathematical inexactness of naively averaging both. FedSA-LoRA \cite{FedSALoRA} treats $A$ as capturing general knowledge and $B$ as capturing client-specific knowledge, sharing only $A$ globally. HetLoRA \cite{HetLoRA} was the first to support heterogeneous ranks across clients, using zero-padding for alignment. FlexLoRA \cite{FlexLoRA} refines this with server-side SVD to redistribute a full-size synthesized weight matrix back to clients at their respective ranks.
+\begin{equation}
+    \min_{A, B}\; F(A,B) = \sum_{k=1}^{N} \frac{n_k}{n}\, F_k(A,B),
+    \qquad
+    F_k(A,B) = \frac{1}{n_k}\sum_{\xi \in \mathcal{D}_k}
+    \ell\!\left(W_0 + B A;\, \xi\right)
+    \label{eq:fedlora_obj}
+\end{equation}
+
+where $W_0 \in \mathbb{R}^{d \times k}$ is fixed and only $A \in \mathbb{R}^{r\times k}$, $B \in \mathbb{R}^{d \times r}$ are updated. After each round, the server averages the returned adapters weighted by client sample counts and distributes the updated $(A, B)$ to the next selected clients. The base model weight $W_0$ is never modified and never transmitted after initialisation.
+
+Parameter-efficient fine-tuning has grown rapidly in the federated setting since 2023. A Federated LoRA survey \cite{FedLoRASurvey2025} provides a taxonomy organized around three concerns: aggregation correctness, rank heterogeneity, and initialization. FFA-LoRA \cite{FFALoRA} freezes the $A$ matrices and trains only $B$, removing the mathematical inexactness of naively averaging both. FedSA-LoRA \cite{FedSALoRA} treats $A$ as capturing general knowledge and $B$ as capturing client-specific knowledge, sharing only $A$ globally. HetLoRA \cite{HetLoRA} was the first to support heterogeneous ranks across clients, using zero-padding for alignment. FlexLoRA \cite{FlexLoRA} refines this with server-side SVD to redistribute a full-size synthesized weight matrix back to clients at their respective ranks.
 
 A consistent observation across these works is that all of them use random uniform client sampling, treating client selection as an already-solved problem. Of the existing work that does address client selection under Federated LoRA, none provides a systematic benchmark: LoRaC-GA \cite{LoRaCGA} optimizes the \textit{number} of clients per round under a fixed bandwidth budget, not which clients to select; Adaptive Federated LoRA with Independent Sampling \cite{AdaptiveFedLoRA2025} jointly optimizes sampling probabilities, bandwidth allocation, and rank, but does not address fairness or benchmark against established selection strategies; and an attention-head-pruning method \cite{AttnHeadPEFT2025} performs selection via loss differentials on T5-small, without fairness  considerations. No existing work benchmarks FedCS, TiFL, or Oort in the Federated LoRA setting, nor addresses participation fairness as an independent evaluation criterion.
 
@@ -448,9 +472,8 @@ Trainable params & $\sim$1,691,138 (1.12\% of total) \\
 \subsection{Heterogeneity Simulation}
 \label{sec:heterogeneity}
 
-\todo{State that we use discrete event simulation approach}
 
-Each client is assigned a device profile capturing its compute capability and network condition. Profiles are drawn from the FedScale device trace \cite{FedScale} and held fixed across all experimental groups to ensure comparability. Round wall-clock durations are computed analytically from each client's profile rather than measured on the host machine. This decouples experiment timing from  simulation hardware speed, making runs reproducible across machines and allowing a single GPU to simulate all clients in turn without affecting the reported wall-clock metrics.
+Each client is assigned a device profile capturing its compute capability and network condition. Profiles are drawn from the FedScale device trace \cite{FedScale} and held fixed across all experimental groups to ensure comparability. Timing is modeled through discrete-event simulation (DES). Rather than measuring wall-clock time on the host machine, the server maintains a simulated clock and advances it by each client's analytically computed duration when that client completes its round. This decouples experiment timing from simulation hardware speed, making runs reproducible and allowing a single GPU to process all clients sequentially without affecting the reported time metrics.
 
 \subsubsection{Computational Delay}
 
@@ -463,8 +486,7 @@ The FedScale trace provides per-device compute latency derived from the AI Bench
   \label{fig:het_compute_latency}
 \end{figure}
 
-\todo{Describe about the compute latency distribution. It concentrates about 200-300 ms. But it right skewed with the highest latency in 1850 ms}
-
+The distribution concentrates between 200\,ms and 300\,ms per sample, reflecting the majority of mid-range devices in the FedScale trace. It is right-skewed, with a long tail extending to approximately 1{,}850\,ms for the slowest devices. This skew is what creates the straggler problem in practice, where most clients are fast, but a small fraction can be an order of magnitude slower.
 
 \subsubsection{Communication Delay}
 
@@ -500,13 +522,12 @@ The \emph{realised duration} is the duration actually observed when the client c
 \]
 where $\epsilon^c_i, \epsilon^n_i \sim \text{LogNormal}(-\tfrac{\sigma^2}{2}, \sigma^2)$, parametrised so that $\mathbb{E}[\epsilon] = 1$. This ensures the noise adds unpredictability without changing the average speed of any client, keeping the device profiles as the true ground truth.
 
-\todo{The reason of differencing estimated and realised duration should be more bold. Estimated time is what the strategy look from the past rounds or profiling phase, used to "predict" client latency in their selection algorithm. Meanwhil, the realised duration is what actually each strategy observed when client completes round. So basically we distinguish them to see the difference between strategy that use online profiling and strategy that use offline/one time profiling.}
+The distinction between estimated and realised duration is methodologically important because it separates two different profiling schemes. FedCS and TiFL rely on \emph{offline, one-time profiling}, where the resource estimates collected before training begins are the only basis for scheduling decisions throughout all training rounds. Oort, by contrast, uses \emph{online profiling}. It updates each client's system utility from the realised duration observed in the round the client last participated. By introducing log-normal jitter around the estimated duration, we model the natural non-determinism of real deployments and test how each strategy holds up when realised durations deviate from historical estimates. Strategies that commit to a one-time profile are more exposed to this jitter than strategies that continuously re-estimate.
 
 
 \subsection{Experimental Scenarios}
 \label{sec:experimental_scenarios}
 
-\todo{We need to explain the "why" of evaluating on different statistical heterogeneity level comprehensively. }
 
 All experiments use MNLI with $N = 300$ clients, $K = 30$ clients selected per round, and $R = 100$ training rounds. Three statistical heterogeneity conditions are evaluated.
 
@@ -526,6 +547,8 @@ IID & $\infty$ & 1 & Uniform distribution & Control baseline \\
 \end{table}
 
 The $\alpha = 2$ condition serves as the primary benchmark for per-strategy comparison. The $\alpha = 0.5$ and IID conditions test how strategy behavior and mechanism efficacy change with heterogeneity level. Three independent seeds (42, 123, 456) are used for non-IID conditions; a single seed is used for IID as preliminary runs confirmed minimal variance under uniform data distribution.
+
+Evaluating across three heterogeneity conditions serves two purposes. First, it tests whether strategy behavior is robust or data-distribution-dependent. A mechanism that works under moderate non-IID but breaks under strong non-IID is less reliable than one that holds across conditions, even if both reach the same accuracy at $\alpha = 2$. Second, it lets us measure how the mechanisms interact with the degree of label skew. FedCS's exclusion penalty, TiFL's tier accuracy signal, and Oort's statistical utility all depend on how varied the data is across clients. The three conditions span the practical range from uniformly distributed (IID) to strongly concentrated ($\alpha = 0.5$), so any data-dependent effect should be visible in the trend across conditions.
 
 \todo{Display the data distribution across all of clients (class distribution and number of samples per client) for each heterogeneity level}
 
@@ -578,9 +601,7 @@ In the original FedCS, $K$ is a variable output determined by how many clients f
 
 \subsubsection{TiFL: Loss-Based Tier Signal}
 
-The original TiFL adaptive mechanism (Algorithm~\ref{alg:tifl}) uses per-tier accuracy computed on tier-specific validation data to identify underperforming tiers. This requires evaluation data that is representative of each tier's training distribution. However, in our setup, validation is performed centrally on a server-held IID split, which cannot provide a meaningful per-tier signal because (a) tiers are speed groups, not data-distribution groups --- Dirichlet label skew and speed assignment are independent, so a tier contains an arbitrary mixture of data distributions; and (b) centralized IID validation produces identical accuracy for all tiers and is thus uninformative for tier rebalancing.
-
-\todo{above paragraph about the TiFL adaptation reason is too weak if we discuss with IID partitioning. I think the more appropriate reason is the limitation of dataset we choose as it does not have natural non-iid-ness partition in both train and validation split. Independently choosing partition for each split would not be represent each other for a client partition}
+The original TiFL adaptive mechanism (Algorithm~\ref{alg:tifl}) uses per-tier accuracy computed on tier-specific validation data to identify underperforming tiers. This requires a validation split whose distribution corresponds to each tier's or clients' training distribution. Unfortunately, MNLI does not provide such a split. It only provide a single global validation set. We may apply a separate Dirichlet partition. However it would produce tier-specific validation subsets that are statistically independent of the corresponding training partitions, since both being drawn independently. Such subsets would not reflect the actual data distribution of any tier and would therefore not produce a meaningful accuracy signal for tier rebalancing.
 
 We therefore substitute per-tier average training loss as the tier performance indicator. Training loss is computed on each client's local data, provides a well-defined per-tier aggregate, and is a standard proxy for data utility in FL \cite{Oort}. The direction mapping is inverted consistently: higher loss $\Rightarrow$ higher selection probability, mirroring the original lower accuracy $\Rightarrow$ higher probability direction. This substitution is the only available choice given the validation scheme. It does not change TiFL's structural mechanism.
 
@@ -596,8 +617,7 @@ Four primary metrics compare strategies across the four evaluation dimensions id
 
 \textbf{Round-to-Accuracy (RTA)} is the number of communication rounds to first reach the target accuracy (0.80). This isolates selection policy quality from hardware effects. A strategy with lower RTA selects clients whose data provides more informative gradient updates per round, independently of how long those rounds take.
 
-\textbf{Wall-clock Time-to-Accuracy (TTA)} is the cumulative wall-clock time from training start until target accuracy is first reached. In synchronous setting, wall-clock TTA is dependent on each round wall-clock duration, which equals to the maximum client duration. Approximately, TTA = RTA $\times$
-mean-round-duration. TTA captures the practitioner's actual waiting time.
+\textbf{Wall-clock Time-to-Accuracy (TTA)} is the cumulative wall-clock time from training start until the target accuracy is first reached. In a synchronous setting, each round lasts as long as its slowest selected client, so the wall-clock time of a round equals the mean cohort duration inflated by the straggler overhead. Summing over the rounds needed to reach the target gives the approximate decomposition $\text{TTA} \approx \text{RTA} \times \text{MRD} \times (1 + \text{StragOH})$, where MRD and StragOH are defined below. TTA captures the practitioner's actual waiting time, and the decomposition lets us attribute it to round count, cohort speed, and within-round spread separately.
 
 
 \textbf{Best accuracy (BestAcc)} is the highest global accuracy on the validation set achieved at any round during training. This measures the model quality ceiling each strategy can reach, independently of when training stops.
@@ -610,7 +630,7 @@ where $x_i$ is the number of rounds client $i$ was selected. JFI = 1 indicates p
 
 In addition to these primary metrics, the following secondary metrics are reported.
 
-\textbf{Mean Round Duration (MRD)} is the mean wall-clock duration per round up to $R^*$ (defined below). MRD directly captures straggler mitigation: a lower MRD means the strategy selects faster cohorts and incurs less idle wait time.
+\textbf{Mean Round Duration (MRD)} is the mean of the per-round mean client (cohort) duration up to $R^*$ (defined below). MRD captures cohort speed: a lower MRD means the strategy selects faster clients on average. The wall-clock time of a round is MRD inflated by the straggler overhead, so MRD and StragOH together determine per-round wall-clock cost.
 
 \textbf{Straggler Overhead (StragOH)} measures how much each round is inflated by its slowest client:
 \[
@@ -624,9 +644,10 @@ where $D_i^{(r)}$ is the realised duration of selected client $i$ in round $r$, 
 
 \subsubsection{Practical Stopping Point on Convergence $R^*$}
 \label{sec:stopping_point_on_convergence}
+
 To establish a principled stopping point that reflects real deployment behaviour, we define $R^*$ as the round at which a patience-based early stopping criterion fires on validation accuracy: after $R_{\min} = 20$ warmup rounds, $R^*$ is the first round where accuracy has not improved by more than $\delta = 0.001$ for $P = 10$ consecutive rounds. This represents the round at which a practitioner monitoring validation accuracy would halt training. Results are reported at two checkpoints: $R^*$ (practitioner-facing) and $R_{\max} = 100$ (full training budget), capturing both the practical outcome and any post-convergence mechanism effects.
 
-\todo{We can cite FairFedCS to support our methodology as it also use early stopping point that it state as convergence point. Regarding the structure of writing, idk whether this practical stopping point is appropriate to be discussed here or in next chapter}
+This use of a patience-based convergence point as the practical stopping checkpoint follows prior fairness-aware selection work, which likewise evaluates at an early-stopping convergence point rather than a fixed budget \cite{FairFedCS}.
 
 
 \subsection{Implementation and Testbed}
@@ -667,60 +688,84 @@ Figure~\ref{fig:acc_round} shows accuracy versus round on MNLI at $\alpha = 2$, 
 \label{sec:straggler}
 % ----------------------------------------------------------------
 
-We begin by examining how well each strategy controls per-round wall-clock time, since this is the primary claimed advantage of FedCS and TiFL. We use two complementary metrics: Mean Round Duration (MRD), which measures the average wall-clock time per round, and Straggler Overhead (StragOH), which measures the relative time overhead cost imposed by the slowest client within each round. Table~\ref{tab:mnli_efficiency} reports both alongside the other efficiency metrics at $\alpha = 2$.
+We begin by examining how well each strategy controls per-round cost, since this is the primary claimed advantage of FedCS and TiFL. We use two complementary metrics to describe it: (1) Mean Round Duration (MRD), which measures the average wall-clock time per round, and (2) Straggler Overhead (StragOH), which measures the relative time overhead cost imposed by the slowest client within each round. Table~\ref{tab:mnli_efficiency} reports both at $\alpha = 2$, and Figure~\ref{fig:straggler_alpha2} shows them side by side. The four strategies split into two clear groups.
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=\linewidth]{assets/figures/g1_straggler}
-    \caption{Straggler mitigation summary at $\alpha = 2$. \textbf{Left:} mean round duration up to $R^*$ (lower is better for wall-clock efficiency). \textbf{Right:} mean straggler overhead ($\max/\text{mean} - 1$ per round, lower means the round latency is more tightly bounded). Error bars show $\pm 1$ std across three seeds.}
-    \label{fig:straggler_alpha2}
+    \includegraphics[width=\linewidth]{assets/figures/g2_straggler}
+    \caption{Straggler metrics across heterogeneity conditions. \textbf{Left:} mean round duration. \textbf{Right:} straggler overhead.}
+    \label{fig:straggler_cross}
 \end{figure}
 
-
 \input{assets/tables/mnli_table1_efficiency}
-\todo{Above table has too much information. We should metrics based on our analysis structure/flow in this chapter 4}
 
-Figure~\ref{fig:straggler_alpha2} and Table~\ref{tab:mnli_efficiency} report MRD and StragOH at $\alpha = 2$. We observe that the four strategies split into two clearly different groups.
+\textbf{Random} is the baseline, with MRD $= 489\,$s and StragOH $= 1.82$. Because it draws uniformly from all clients, there is no selection mechanism to moderate either the average speed or the within-round spread.
 
-\textbf{Random} serves as the baseline, with MRD $= 489\,\text{s}$ and StragOH $= 1.82$. Because it draws uniformly from all clients, there is no selection mechanism to moderate either the average speed or the within-round spread.
+\textbf{FedCS} gives the most aggressive straggler control through hard deadline exclusion. MRD drops to $198\,$s, a $59\%$ reduction over Random, and StragOH falls to $0.61$. The two metrics report different effects of the same mechanism. The MRD reduction reflects that FedCS keeps only the fastest clients in absolute terms, while the StragOH reduction reflects that the selected clients are also close to each other in terms of speed. Both follow from the deadline mechanism, so any client that exceeds $T_{\text{round}}$ is excluded.
 
-\textbf{FedCS} achieves the most aggressive straggler control via hard deadline exclusion. MRD drops from 489\,s (Random) to 198\,s , which is about 59\% reduction. StragOH falls from 1.82 (Random) to 0.61. Note that these two metrics tell slightly different parts of the story. The large MRD reduction reflects that FedCS is selecting only the fastest clients in absolute terms, while the StragOH reduction reflects that within each selected clients there is also less spread between the average and slowest selected client. Both effects are direct consequences of the hard deadline, any client that exceeds $T_{\text{round}}$ is excluded entirely.
+\textbf{TiFL} has the most interesting profile. Its MRD ($485\,$s $\pm 42$) is essentially same as Random ($489\,$s $\pm 11$), but its StragOH is the lowest of any strategy at $0.42$. We can explain this from tiering mechanism TiFL has. TiFL draws all $K$ clients from one speed tier per round, so the selected clients are homogeneous in speed and the max/mean gap stays small. But the tier chosen varies from round to round, and different tiers have different speeds, so the average round is no faster than Random. This inter-round variation is what keeps MRD near Random while StragOH stays low.
 
-\textbf{TiFL} produces the most interesting straggler profile. Its MRD at $\alpha = 2$ is $485\,\text{s} \pm 42$, essentially the same as Random ($489\,\text{s} \pm 11$). However, its StragOH is the lowest of all strategies at $0.42$, far below Random's StragOH ($1.82$). This apparent paradox resolves when we consider the tier mechanism: TiFL selects all $K$ clients from a single tier per round, so the selected clients have homogenous speed within each round. As a result, the fastest and slowest selected clients are close in duration, keeping the max/mean ratio low. But TiFL does not make rounds faster on average because different tiers have different latency profiles, and the tier selected varies round to round. When TiFL select fast tier, it yield short round time, while selecting slow tier yields long round time. This inter-round variance is what keeps the MRD near Random's level despite the low within-round spread.
+\textbf{Oort} reduces MRD to $406\,$s, a $17\%$ improvement over Random, showing that the system penalty does lower average cohort duration. However, its StragOH is $2.13$, above Random's $1.82$, so the soft penalty does not bound the within-round spread. The two metrics tell consistent stories: the penalty discourages slow clients from the exploitation pool, lowering the cohort average, but when a slow high-utility client is admitted it stands out more sharply against a faster average, inflating the max/mean ratio. Oort therefore has a faster average round than Random but has a wider spread.
 
-\textbf{Oort} achieves a meaningful MRD reduction to $406\,\text{s}$ --- a 17\% improvement over Random ($489\,\text{s}$) --- showing that the system penalty does reduce average round duration. However, its StragOH at $2.128$ sits above Random's $1.819$, meaning the soft penalty does not bound per-round overhead. The two metrics tell consistent stories: the penalty discourages slow clients from the exploitation pool, which lowers the cohort average, but when a slow high-utility client is selected it now stands out proportionally more against a faster average cohort, inflating the max/mean ratio. Oort therefore achieves better average per-round speed than Random, but with greater within-round spread.
+We next examine how straggler behavior changes across heterogeneity conditions. Figure~\ref{fig:straggler_cross} shows how these metrics move with heterogeneity. FedCS's MRD pattern is the most pronounced: it drops from $245\,$s (IID) to $198\,$s ($\alpha = 2$) to $137\,$s ($\alpha = 0.5$). To see why, recall that FedCS always selects the fastest-completing clients. Under stronger non-IID (smaller $\alpha$), the FedScale device traces suggest that client speed is correlated with data sample count, which means clients with smaller local datasets (common under Dirichlet concentration) train faster. As heterogeneity increases, the fastest-first selection increasingly skews toward clients with fewer samples, making rounds shorter. This speed gain, however, comes at an increasing cost to data coverage, as we discuss in Section~\ref{sec:model_accuracy}.
 
-We next examine how straggler behavior changes across heterogeneity conditions. The MRD cross-alpha pattern for FedCS is particularly striking: MRD drops from $245\,\text{s}$ (IID) to $198\,\text{s}$ ($\alpha = 2$) to $137\,\text{s}$ ($\alpha = 0.5$). To see why, recall that FedCS always selects the fastest-completing clients. Under stronger non-IID (smaller $\alpha$), the FedScale device traces suggest that client speed is correlated with data sample count, which means clients with smaller local datasets (common under Dirichlet concentration) train faster. As heterogeneity increases, the fastest-first selection increasingly skews toward clients with fewer samples, making rounds shorter. This speed gain, however, comes at an increasing cost to data coverage, as we discuss in Section~\ref{sec:model_accuracy}.
+TiFL's StragOH stays the lowest across all conditions ($0.37$--$0.49$), which confirms that within-tier homogeneity is structural and independent of data distribution. MRD for TiFL value is also fairly close to Random's MRD across all $\alpha$, for the same inter-round duration variance reason described above.
 
-\todo{the cross-heterogeneity straggler metrics seems to be not defined yet, neither in figure plot or tables}
+Oort's StragOH, by contrast, worsens with heterogeneity, from $1.60$ (IID) to $2.13$ ($\alpha = 2$) to $3.55$ ($\alpha = 0.5$), where it exceeds Random's $2.95$. Oort's statistical utility $|B_i|\sqrt{\text{loss}^2}$ scales with sample count, and sample count correlates with compute time, so under stronger non-IID Oort more often selects high-sample, slow clients. This utility-compute correlation works against the system penalty and explains why Oort's spread is worst at $\alpha = 0.5$.
 
-TiFL's StragOH remains consistently the lowest across all conditions (0.37--0.49), which confirms that within-tier homogeneity is a structural property of the mechanism, independent of data distribution. MRD for TiFL value is also Random's MRD across all $\alpha$, for the same inter-round duration variance reason described above.
-
-Oort's StragOH, however, worsens with heterogeneity: from $1.60$ (IID) to $2.10$ ($\alpha = 2$) to $3.55$ ($\alpha = 0.5$), where it exceeds Random's $2.95$. Under high heterogeneity ($\alpha = 0.5$), Oort's statistical utility ($|B_i| \sqrt{\text{loss}^2}$) is driven by both data sample count and local training loss. The sample-count component directly correlates with computation time, so clients with more samples take longer time to complete a round. So under stronger non-IID, where data sample counts variance across clients is larger, Oort is more likely to select clients with high sample count, and those clients are also slower. This utility-compute correlation dampened the intended effect of the system penalty and explains why Oort's straggler overhead is worst at $\alpha = 0.5$.
-
-\todo{Where TTA metric discussion? Should it be combined with round efficiency and become Time & Round Efficiency? Or it should be discussed as part of the Straggler Mitigation?}
+MRD and StragOH describe the cost of a round but not the total training time. That depends on how many rounds each strategy needs, which we turn to next, before combining both into wall-clock time in Section~\ref{sec:wallclock}.
 
 % ----------------------------------------------------------------
 \subsection{Round Efficiency}
 \label{sec:round_efficiency}
 % ----------------------------------------------------------------
 
-Round efficiency measures how many communication rounds a strategy needs to reach target accuracy. This isolates selection policy quality from hardware speed. We can interpret that a strategy with lower RTA is selecting clients whose data provides more informative gradient updates per round, regardless of how long those rounds take. Figure~\ref{fig:acc_round_all} shows accuracy versus round across all three heterogeneity conditions.
+Round efficiency measures how many communication rounds a strategy needs to reach the target accuracy, isolating selection-policy quality from hardware speed. A strategy with lower RTA selects clients whose updates are more informative per round, regardless of how long each round takes. Figure~\ref{fig:acc_round_all} shows accuracy versus round across the three heterogeneity conditions, and Figure~\ref{fig:rta_cross} summarizes RTA.
 
 \begin{figure}[h]
     \centering
     \includegraphics[width=\linewidth]{assets/figures/g2_acc_round}
-    \caption{Accuracy versus communication round across heterogeneity conditions. Each panel    shows mean accuracy $\pm 1$ standard deviation over available seeds. Vertical dotted lines mark per-strategy mean $R^*$. In the $\alpha = 0.5$ panel, FedCS does not reach the 0.80 target (dashed line) in any seed.}
+    \caption{Accuracy versus communication round across heterogeneity conditions. Each panel shows mean accuracy $\pm 1$ standard deviation over available seeds. Vertical dotted lines mark per-strategy mean $R^*$. In the $\alpha = 0.5$ panel, FedCS does not reach the $0.80$ target (dashed line) in any seed.}
     \label{fig:acc_round_all}
 \end{figure}
 
-At $\alpha = 2$ (Table~\ref{tab:mnli_efficiency}), \textbf{Random} achieves the lowest RTA at $25.3 \pm 1.2$ rounds. This is the result that arguably demands the most explanation, because the non-adaptive baseline can outperforms all three strategies on round efficiency. \textbf{Oort} follows at $27.7 \pm 2.1$ rounds, only $+2.4$ rounds behind Random. We can consider this as negligible given that Oort's statistical utility was specifically designed to accelerate convergence by selecting high-utility clients. \textbf{TiFL} requires $28.3 \pm 1.9$ rounds, marginally more than Oort. \textbf{FedCS} requires the most rounds at $36.3 \pm 3.4$, about 44\% more than Random. Among the strategies, only FedCS shows the most prominent deficit in this aspect. FedCS show slowest per round-count than Random.
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.6\linewidth]{assets/figures/g2_rta}
+    \caption{Rounds to target accuracy (RTA) across heterogeneity conditions (lower is better). FedCS at $\alpha = 0.5$ is marked N/A, as the target is never reached.}
+    \label{fig:rta_cross}
+\end{figure}
 
-Under $\alpha = 0.5$ (Figure~\ref{fig:acc_round_all}, left panel), the round efficiency picture shifts. \textbf{FedCS} fails to reach the 0.80 accuracy target in any of the three seeds. We return to this in Section~\ref{sec:model_accuracy}, as it is a model quality problem rather than a convergence speed problem. Among the strategies that do reach target, \textbf{Random} and \textbf{TiFL} reach it at $38.0 \pm 7.8$ and $38.0 \pm 7.5$ rounds respectively, which is statistically identical. \textbf{Oort} is the slowest at $43.3 \pm 8.7$ rounds, noting that the large standard deviation reflects instability across seeds under high heterogeneity.
+At $\alpha = 2$ (Table~\ref{tab:mnli_efficiency}), \textbf{Random} achieves the lowest RTA at $25.3 \pm 1.2$ rounds. This is the result that most demands explanation, because the non-adaptive baseline outperforms all three purpose-built strategies on round efficiency. \textbf{Oort} follows at $27.0 \pm 0.8$ rounds, only $+1.7$ rounds behind Random, which is a small gap given that Oort's statistical utility was specifically designed to accelerate convergence. \textbf{TiFL} needs $28.3 \pm 1.9$ rounds, marginally more than Oort. \textbf{FedCS} needs the most at $36.3 \pm 3.4$ rounds, about $44\%$ more than Random, the only clear deficit among the strategies on this dimension.
+
+Under $\alpha = 0.5$ (Figure~\ref{fig:acc_round_all}, left panel), the picture shifts. \textbf{FedCS} fails to reach the 0.80 accuracy target in any of the three seeds. We return to this in Section~\ref{sec:model_accuracy}, as it is a model quality problem rather than a convergence speed problem. Among the strategies that do reach target, \textbf{Random} and \textbf{TiFL} are statistically identical at $38.0 \pm 7.8$ and $38.0 \pm 7.5$ rounds. \textbf{Oort} is the slowest at $43.3 \pm 8.7$ rounds, noting that the large standard deviation reflects instability across seeds under high heterogeneity.
 
 Under IID (Figure~\ref{fig:acc_round_all}, right panel), all four strategies reach target accuracy. \textbf{TiFL} achieves the lowest RTA at 23 rounds, providing a mild advantage over Random (26 rounds). This is consistent with the tier structure helping when data heterogeneity is not a confound: selecting a homogeneous cohort from the same tier provides stable per-round gradient updates when local data distributions are similar across all clients.
 
-The key observation across all conditions is that no purpose-built strategy consistently outperforms Random on round efficiency. In Section~\ref{sec:mechanism} we discuss the mechanism reasons behind Oort's near-parity with Random, which is the most counterintuitive finding given Oort's design intent.
+The observation that holds across all conditions is that no purpose-built strategy consistently beats Random on round efficiency. Section~\ref{sec:mechanism} examines why, with particular attention to Oort's near-parity with Random, the most counterintuitive result given its design intent.
+
+% ----------------------------------------------------------------
+\subsection{Wall-Clock Efficiency}
+\label{sec:wallclock}
+% ----------------------------------------------------------------
+
+The previous two sections looked at the two parts of wall-clock cost separately. Straggler mitigation (Section~\ref{sec:straggler}) measured the cost of a single round, and round efficiency (Section~\ref{sec:round_efficiency}) measured how many rounds a strategy needs. Wall-clock Time-to-Accuracy (TTA) combines both into the quantity a practitioner actually waits for. In our synchronous setting, a round lasts as long as its slowest selected client, so the wall-clock time of a round equals the mean cohort duration inflated by the straggler overhead. Summing over the rounds needed to reach the target accuracy gives an approximate decomposition:
+\[
+    \text{TTA} \;\approx\; \text{RTA} \times \text{MRD} \times (1 + \text{StragOH}).
+\]
+This relation holds closely in our data and makes the wall-clock outcome easy to read. A strategy is fast in wall-clock time when it keeps the product of three factors low: few rounds (low RTA), a fast cohort on average (low MRD), and a tight within-round spread (low StragOH). Table~\ref{tab:mnli_efficiency} reports all three factors and the resulting TTA at $\alpha = 2$.
+
+\textbf{FedCS} is the fastest in wall-clock time even though it needs the most rounds. It reaches the target in $3.2$\,h, about $2.9\times$ faster than Random's $9.0$\,h. Its round count is the worst of all strategies (RTA $= 36.3$), but its MRD ($198$\,s) and StragOH ($0.61$) are both the lowest, and these two factors more than make up for the extra rounds. This is the clearest case where the wall-clock ranking and the round ranking disagree. A strategy can be the slowest in round count and still finish first in wall-clock time if each round is cheap enough.
+
+\textbf{TiFL} has a wall-clock advantage that is easy to miss if only MRD is considered. Its MRD ($485$\,s) and RTA ($28.3$) are both close to Random, so on those two factors alone it would look identical to the baseline. But its StragOH is the lowest of any strategy ($0.42$ against Random's $1.82$), which cuts the per-round wall-clock time roughly in half. The result is a TTA of about $5.70$\,h, clearly faster than Random even though TiFL was not selecting faster cohorts on average. The gain comes entirely from within-round speed homogeneity. We note, however, that TiFL's TTA has the largest variance across seeds ($\pm 1.64$\,h), because the tier selected each round changes which speed band the round falls into. So TiFL is faster than Random in wall-clock time but less predictable.
+
+\textbf{Oort} ends up close to Random, slightly slower at $9.8$\,h against $9.0$\,h. Its MRD ($406$\,s) is lower than Random, which on its own would suggest a faster wall clock. But its StragOH ($2.13$) is higher than Random's ($1.82$), so once the within-round spread is included, the per-round wall-clock time is about the same as Random. With a round count also slightly higher than Random, the small RTA gap is what pushes Oort's TTA above the baseline. In short, the system penalty lowers the average cohort duration but not the round wall-clock, because the occasional slow high-utility client that Oort still admits sets the round time.
+
+\textbf{Random} sits in the middle on every factor and serves as the reference point at $9.0$\,h.
+
+The wall-clock ordering shifts with heterogeneity, mostly through FedCS. As Section~\ref{sec:straggler} showed, FedCS's MRD drops as $\alpha$ decreases, so its wall-clock advantage over Random widens under stronger non-IID. This advantage carries one important caveat that we return to in Section~\ref{sec:model_accuracy}: at $\alpha = 0.5$, FedCS never reaches the $0.80$ target, so its TTA is undefined there. A wall-clock speedup only means something when the target is actually reached.
+
+Taken together, the three efficiency factors give a consistent answer for the wall-clock dimension of RQ1. No strategy is best on all three. FedCS wins on per-round cost, Random and Oort win on round count, and TiFL wins on within-round spread. FedCS achieves the best wall-clock time when it reaches the target at all, TiFL gives a smaller but more robust gain from straggler control, and Oort's per-round savings are cancelled by its wider spread.
 
 % ----------------------------------------------------------------
 \subsection{Final Model Performance}
@@ -731,15 +776,14 @@ We next look at model quality through the lens of BestAcc, which measures the ac
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=\linewidth]{assets/figures/g2_cross_alpha}
-    \caption{Cross-heterogeneity comparison of three key metrics across all strategies and heterogeneity conditions. Grouped bars show strategies; bar color encodes $\alpha$ condition. FedCS at $\alpha = 0.5$ is marked N/A for RTA since the target accuracy is never reached.}
-    \label{fig:cross_alpha}
+    \includegraphics[width=0.6\linewidth]{assets/figures/g2_bestacc}
+    \caption{Best accuracy across heterogeneity conditions. The FedCS accuracy gap relative to Random widens as $\alpha$ decreases.}
+    \label{fig:bestacc_cross}
 \end{figure}
-\note{The figure above contain too much info. We should separate the metrics: RTA, Final Model Quality and Participation Fairness @ R*}
 
 At $\alpha = 2$, \textbf{Random} achieves the highest BestAcc ($0.853 \pm 0.003$), followed closely by \textbf{Oort} ($0.851 \pm 0.003$). \textbf{TiFL} reaches $0.845 \pm 0.002$, and \textbf{FedCS} is the lowest at $0.832 \pm 0.005$. The differences are small in absolute terms, but the ordering is consistent with the participation equity ordering, which we discuss in detail in Section~\ref{sec:fairness}: strategies that exclude more clients from training converge to lower accuracy ceilings.
 
-The cross-alpha comparison (Figure~\ref{fig:cross_alpha}, center panel) reveals how this accuracy penalty grows with heterogeneity. FedCS's BestAcc gap relative to Random widens from $-0.4$\,pp at IID to $-2.1$\,pp at $\alpha = 2$ to $-6.0$\,pp at $\alpha = 0.5$. Under IID, all strategies reach comparable accuracy ($0.845$--$0.853$), confirming that the penalty is not inherent to FedCS's fixed-$K$ adaptation but is instead \emph{data-dependent}: it emerges when excluded slow clients hold data distributions that differ meaningfully from included fast clients.
+The cross-alpha comparison (Figure~\ref{fig:bestacc_cross}) reveals how this accuracy penalty grows with heterogeneity. FedCS's BestAcc gap relative to Random widens from $-0.4$\,pp at IID to $-2.1$\,pp at $\alpha = 2$ to $-6.0$\,pp at $\alpha = 0.5$. Under IID, all strategies reach comparable accuracy ($0.845$--$0.853$), confirming that the penalty is not inherent to FedCS's fixed-$K$ adaptation but is instead \emph{data-dependent}: it emerges when excluded slow clients hold data distributions that differ meaningfully from included fast clients.
 
 The most severe consequence is at $\alpha = 0.5$. Here FedCS achieves BestAcc $= 0.792 \pm 0.002$ across all three seeds, below the 0.80 target. This is not a convergence speed problem --- given enough time, FedCS would reach the same accuracy --- but a model quality ceiling. By permanently excluding 73\% of clients, FedCS trains on a systematically biased data mixture. Under strong non-IID, the excluded clients' data distributions are sufficiently different from the included ones that the global model cannot generalize to them, regardless of how many rounds it trains. This is a direct empirical demonstration of what Power-of-Choice \cite{PowerOfChoice} termed solution bias: the convergence point of biased client selection under non-IID is a genuinely worse model, not merely a slower path to the same model.
 
@@ -749,7 +793,7 @@ The most severe consequence is at $\alpha = 0.5$. Here FedCS achieves BestAcc $=
 \label{sec:fairness}
 % ----------------------------------------------------------------
 
-We now examine participation fairness, the dimension where Federated LoRA's compressed convergence window has its most direct effect. Figure~\ref{fig:jfi_alpha2} shows JFI versus round at $\alpha = 2$, and Table~\ref{tab:mnli_fairness} reports the key scalars.
+We now examine participation fairness, the dimension where Federated LoRA's compressed convergence window has its most direct effect. Figure~\ref{fig:jfi_alpha2} shows JFI versus round at $\alpha = 2$, and Table~\ref{tab:mnli_fairness} reports the key scalars. Figure~\ref{fig:sel_histogram} gives the per-client view behind these JFI values, showing how often each client is selected by $R^*$. We refer to it again in the mechanism analysis (Section~\ref{sec:mechanism}).
 
 \begin{figure}[h]
     \centering
@@ -761,7 +805,7 @@ We now examine participation fairness, the dimension where Federated LoRA's comp
 \input{assets/tables/mnli_table2_fairness}
 % Has label tab:mnli_fairness
 
-\begin{figure}[t]
+\begin{figure}[h]
     \centering
     \includegraphics[width=0.8\linewidth]{assets/figures/g1_exploration}
     \caption{Cumulative exploration ratio (unique clients seen / $N$) versus round at
@@ -769,6 +813,21 @@ We now examine participation fairness, the dimension where Federated LoRA's comp
     FedCS permanently plateaus near 0.27.}
     \label{fig:exploration}
 \end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.8\linewidth]{assets/figures/g1_sel_histogram}
+    \caption{Distribution of per-client selection counts by $R^*$ on MNLI ($\alpha = 2$), shown as a CDF on a log x-axis. The curve for FedCS rises sharply at zero, reflecting the $73\%$ of clients it never selects. Oort and Random track each other closely, while TiFL is shifted toward lower counts.}
+    \label{fig:sel_histogram}
+\end{figure}
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=0.6\linewidth]{assets/figures/g2_jfi_rstar}
+    \caption{Jain's Fairness Index at $R^*$ across heterogeneity conditions.}
+    \label{fig:jfi_rstar}
+\end{figure}
+
 
 \textbf{Random} grows steadily in JFI from round 1 to $R_{\max}$, reaching $0.856 \pm 0.008$ at $R^*$ and $0.914 \pm 0.004$ at $R_{\max}$ ($\Delta$JFI $= 0.058$). This gradual growth is simply the law of large numbers: with $K = 30$ drawn uniformly from 300 clients per round, participation counts converge toward uniformity over time, but the process is slow and requires many rounds to complete.
 
@@ -778,7 +837,9 @@ We now examine participation fairness, the dimension where Federated LoRA's comp
 \textbf{Oort} achieves JFI $= 0.833 \pm 0.014$ at $R^*$, slightly below Random ($0.856 \pm 0.008$), and $0.859 \pm 0.015$ at $R_{\max}$, again below Random ($0.912 \pm 0.003$). Note that this occurs despite Oort exploring all 300 clients by approximately round 12 (NeverSel $= 0$, Figure~\ref{fig:exploration}), so every client is seen at least once, but participation equity over the convergence window is lower than for Random. The reason is exploitation bias driven by both of Oort's scoring components. The system penalty discounts clients whose duration exceeds the threshold $T$, biasing exploitation toward faster clients. At the same time, the statistical utility component $|B_i|\sqrt{\text{loss}^2}$ concentrates exploitation on clients with high training loss. Together, both select from a narrower subset of the client pool, where clients with high final utility score are repeatedly selected, while the rest participate less. The temporal uncertainty bonus (Algorithm~\ref{alg:oort}, line 15) is intended to correct this by increasing the score of clients that have not been selected recently, but $\Delta\text{JFI} = 0.026$ shows it does not accumulate enough to meaningfully counteract the combined bias from the utility and system penalty components within the training horizon.
 
 
-\textbf{TiFL} shows the most prominent fairness pattern. Its JFI at $R^*$ is $0.753 \pm 0.031$, below both Random and Oort at the same stopping point. However, its JFI at $R_{\max}$ is $0.954 \pm 0.006$, with a $\Delta$JFI of $+0.200$. What this means is that TiFL's adaptive tier rebalancing \emph{does} work as intended, but it needs approximately 40 rounds beyond $R^*$ to complete its corrective work. A practitioner who stops training at $R^*$ would observe TiFL's fairness at suboptimal state, substantially below what the mechanism can achieve with more time. This is the most direct empirical evidence for the compressed convergence window's effect: TiFL's mechanism is not broken --- it simply runs out of runway.
+% \textbf{TiFL} shows the most prominent fairness pattern. Its JFI at $R^*$ is $0.753 \pm 0.031$, below both Random and Oort at the same stopping point. However, its JFI at $R_{\max}$ is $0.954 \pm 0.006$, with a $\Delta$JFI of $+0.200$. What this means is that TiFL's adaptive tier rebalancing \emph{does} work as intended, but it needs approximately 40 rounds beyond $R^*$ to complete its corrective work. A practitioner who stops training at $R^*$ would observe TiFL's fairness at suboptimal state, substantially below what the mechanism can achieve with more time. This is the most direct empirical evidence for the compressed convergence window's effect: TiFL's mechanism is not broken --- it simply runs out of runway.
+
+\textbf{TiFL} shows the most prominent fairness pattern. Its JFI at $R^*$ is $0.753 \pm 0.031$, below both Random and Oort at the same stopping point. However, its JFI at $R_{\max}$ is $0.954 \pm 0.006$, with a $\Delta$JFI of $+0.200$. Two complementary mechanisms drive this late-round recovery. First, the adaptive probability update (every $I = 5$ rounds) gradually raises the selection probability of under-performing tiers, so each successive cycle moves the distribution slightly closer to uniformity. Second, and more structurally, each tier is allocated a fixed credit budget at initialization ($\text{total rounds} / \text{number of tiers} \approx 17$). Tiers selected frequently early in training exhaust their credits and can no longer be chosen; by $R^*$, many fast tiers have been used up, and the remaining credits belong to slow or under-selected tiers. The forced redistribution that follows is what produces the sharp JFI recovery in Figure~\ref{fig:jfi_alpha2} between $R^*$ and $R_{\max}$. A practitioner stopping at $R^*$ observes TiFL's fairness while the credit-driven redistribution is still underway, substantially below what the full mechanism achieves given a longer budget. This is the most direct empirical evidence of the compressed convergence window's effect: TiFL's mechanism is not defective, it simply completes after training has already stopped.
 
 \begin{figure}[t]
     \centering
@@ -795,7 +856,7 @@ We now examine participation fairness, the dimension where Federated LoRA's comp
 \input{assets/tables/mnli_table3_cross_alpha}
 % Has label : tab:mnli_cross_alpha
 
-The cross-alpha JFI comparison in Figure~\ref{fig:jfi_all} and Table~\ref{tab:mnli_cross_alpha} tells a coherent story. FedCS excludes $218$--$220$ clients across all statistical heterogeneity levels. It confirms that speed-based exclusion is data-agnostic. It does not matter whether the excluded clients have unique data, FedCS excludes them regardless.
+The cross-alpha JFI comparison in Figure~\ref{fig:jfi_all}, Figure~\ref{fig:jfi_rstar}, and Table~\ref{tab:mnli_cross_alpha} tells a coherent story. FedCS excludes $218$--$220$ clients across all statistical heterogeneity levels. It confirms that speed-based exclusion is data-agnostic. It does not matter whether the excluded clients have unique data, FedCS excludes them regardless.
 
 TiFL's $\Delta$JFI grows with heterogeneity: $0.155$ (IID), $0.200$ ($\alpha = 2$), $0.224$ ($\alpha = 0.5$). Under stronger non-IID, faster convergence means a shorter window for the tier rebalancing to act, while the mechanism's own signal (tier accuracy differentials) requires even more rounds to stabilize because the data distributions within each tier are more diverse. The timescale mismatch between the mechanism and the convergence window gets worse as heterogeneity increases. TiFL's NeverSel also grows: 5 clients (IID), 14 ($\alpha = 2$), 24 ($\alpha = 0.5$), reflecting that the rebalancing towards slower tiers does not have enough time to occur.
 
@@ -835,7 +896,7 @@ TiFL's tier homogeneity also transfers cleanly. StragOH stays at 0.37--0.49 acro
 \label{sec:mech_utility}
 % ----
 
-Oort's statistical utility mechanism (Claim M1) is the central claim we set out to test. The original Oort paper reports $1.3\times$--$14.1\times$ fewer rounds than random selection across image and language tasks. We do not reproduce this round efficiency gain. At $\alpha = 2$, Oort needs $27.7 \pm 2.1$ rounds versus Random's $25.3 \pm 1.2$. At $\alpha = 0.5$, Oort needs $43.3 \pm 8.7$ versus Random's $38.0 \pm 7.8$. We also note that Oort's pacer does work mechanically, Figure~\ref{fig:oort_t} shows $T$ rising from below 200\,s toward 600--750\,s as designed, and MRD drops to 406\,s versus Random's 489\,s. But the TTA is higher than Random ($9.79$\,h vs $9.02$\,h) because RTA is higher, not because of per-round cost. So the pacer contributes to wall-clock efficiency but does not change the round efficiency picture.
+Oort's statistical utility mechanism (Claim M1) is the central claim we set out to test. The original Oort paper reports $1.3\times$--$14.1\times$ fewer rounds than random selection across image and language tasks. We do not reproduce this round efficiency gain. At $\alpha = 2$, Oort needs $27.0 \pm 0.8$ rounds versus Random's $25.3 \pm 1.2$. At $\alpha = 0.5$, Oort needs $43.3 \pm 8.7$ versus Random's $38.0 \pm 7.8$. We also note that Oort's pacer does work mechanically, Figure~\ref{fig:oort_t} shows $T$ rising from below 200\,s toward 600--750\,s as designed, and MRD drops to 406\,s versus Random's 489\,s. But the TTA is higher than Random ($9.79$\,h vs $9.02$\,h): although MRD is lower, the wider straggler spread leaves the per-round wall-clock about the same as Random, so the higher round count is what makes the difference. So the pacer contributes to wall-clock efficiency but does not change the round efficiency picture.
 
 We can point to two factors that help explain why the round efficiency advantage does not appear. The first is confirmed by our data. The second is supported by Oort's own paper.
 
@@ -853,11 +914,12 @@ A third potential factor is that pre-trained initialization may reduce inter-cli
 
 Two mechanisms are designed to gradually correct participation imbalances over the course of training: TiFL's adaptive tier selection and Oort's temporal uncertainty bonus. Both provide some correction, but neither completes its work before $R^*$.
 
-\textbf{TiFL's adaptive tier selection} (Claim M2) adjusts tier selection probabilities every $\texttt{I} = 5$ rounds. By $R^* \approx 57$, the mechanism has completed at most $\lfloor 57/5 \rfloor = 11$ update cycles. The $\Delta$JFI of 0.155--0.224 across conditions shows the mechanism needs approximately 20 cycles (100 rounds) to complete the rebalancing. So the mechanism is running, just slowly. Note that the $\Delta$JFI grows with heterogeneity: $0.155$ (IID), $0.200$ ($\alpha = 2$), $0.224$ ($\alpha = 0.5$). Under stronger non-IID, the tier accuracy differences are harder to read in early cycles and the rebalancing takes longer, while the convergence window stays the same length. This is why the gap between what the mechanism achieves at $R^*$ and what it achieves at $R_{\max}$ gets larger as $\alpha$ decreases.
+% \textbf{TiFL's adaptive tier selection} (Claim M2) adjusts tier selection probabilities every $\texttt{I} = 5$ rounds. By $R^* \approx 57$, the mechanism has completed at most $\lfloor 57/5 \rfloor = 11$ update cycles. The $\Delta$JFI of 0.155--0.224 across conditions shows the mechanism needs approximately 20 cycles (100 rounds) to complete the rebalancing. So the mechanism is running, just slowly. Note that the $\Delta$JFI grows with heterogeneity: $0.155$ (IID), $0.200$ ($\alpha = 2$), $0.224$ ($\alpha = 0.5$). Under stronger non-IID, the tier accuracy differences are harder to read in early cycles and the rebalancing takes longer, while the convergence window stays the same length. This is why the gap between what the mechanism achieves at $R^*$ and what it achieves at $R_{\max}$ gets larger as $\alpha$ decreases.
 
-\textbf{Oort's temporal uncertainty bonus} $\sqrt{0.1 \log R \,/\, \mathbb{L}(i)}$ (Algorithm~\ref{alg:oort}, line 15) grows as a client goes longer without being selected and is designed to prevent persistent exclusion. Figure~\ref{fig:sel_histogram} shows the combined effect of exploration and the temporal uncertainty bonus: Oort's selection-count distribution tracks near Random's across the full range. So the bonus does provide correction. However, Oort's CDF is slightly shifted to the left of Random between $x = 1$ and $x = 4$, meaning somewhat more clients have low selection counts. This small shift is what drives JFI@$R^*$ below Random (0.833 vs 0.856): clients explored once or twice via exploration are not revisited often enough during the exploitation phase, and the temporal uncertainty bonus accumulates but does not fully overcome the exploitation bias within the convergence window. $\Delta\text{JFI} = 0.048$ confirms the bonus is active but has limited effect.
+\textbf{TiFL's adaptive tier selection} (Claim M2) adjusts tier selection probabilities every $\texttt{I} = 5$ rounds. By $R^* \approx 57$, the mechanism has completed at most $\lfloor 57/5 \rfloor = 11$ update cycles. However, the probability update is only part of the story. TiFL also allocates a fixed credit budget per tier at initialization ($\lfloor R_{\max} / m \rfloor \approx 17$ rounds per tier). Tiers selected frequently in early rounds deplete their credits and become ineligible for further selection, which forces a structural redistribution toward under-selected tiers in later rounds. Most of this credit-driven redistribution occurs after $R^*$, as fast tiers exhaust their budgets. This explains both the magnitude of $\Delta$JFI ($0.155$--$0.224$ across conditions) and why it grows with heterogeneity: under stronger non-IID, the probability signal is harder to read early on because tier loss differentials are noisier, so the probability update provides less early correction and more of the recovery weight falls on credit exhaustion, which operates on the same 100-round budget regardless of data distribution.
 
-\todo{Does the histogram CDF of participation should be placed here? Do we need discuss it in fairness mechanism discussion above too?}
+\textbf{Oort's temporal uncertainty bonus} $\sqrt{0.1 \log R \,/\, \mathbb{L}(i)}$ (Algorithm~\ref{alg:oort}, line 15) grows as a client goes longer without being selected and is designed to prevent persistent exclusion. Figure~\ref{fig:sel_histogram} shows the combined effect of exploration and the temporal uncertainty bonus: Oort's selection-count distribution tracks near Random's across the full range. So the bonus does provide correction. However, Oort's CDF is slightly shifted to the left of Random between $x = 1$ and $x = 4$, meaning somewhat more clients have low selection counts. This small shift is what drives JFI@$R^*$ below Random (0.833 vs 0.856): clients explored once or twice via exploration are not revisited often enough during the exploitation phase, and the temporal uncertainty bonus accumulates but does not fully overcome the exploitation bias within the convergence window. $\Delta\text{JFI} = 0.026$ confirms the bonus is active but has limited effect.
+
 
 
 % ----
