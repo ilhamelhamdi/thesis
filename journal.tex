@@ -119,7 +119,8 @@ pdfkeywords={Client Selection, Federated Learning, LoRA},
 \maketitle
 
 \begin{abstract}
-Federated LoRA fine-tuning enables privacy-preserving adaptation of foundation models across data-holding organizations, but the question of which clients should participate in each round has been largely overlooked. Existing client selection strategies, such as FedCS, TiFL, and Oort, were designed and validated in standard federated learning, where training proceeds from random initialization over hundreds to thousands of rounds. Federated LoRA changes this context fundamentally because starting from a pre-trained foundation model compresses convergence into tens of rounds, altering the conditions under which selection operates. We present the first systematic benchmark of FedCS, TiFL, and Oort in this setting, evaluating them across four dimensions that matter to practitioners: per-round wall-clock efficiency, round efficiency, final model performance, and participation fairness. Experiments on MNLI text classification with ModernBERT-base and LoRA across three statistical heterogeneity conditions reveal a fundamental Pareto tradeoff: no existing strategy simultaneously achieves fast wall-clock training, efficient round convergence, high accuracy, and equitable client participation. FedCS achieves the fastest wall-clock speed (2.9$\times$ over random) but permanently excludes 73\% of clients and, under strong heterogeneity, fails to reach target accuracy entirely. TiFL's adaptive fairness mechanism requires more rounds than convergence allows to act. Oort's statistical utility advantage over random selection does not reproduce under pretrained initialization, and its soft system penalty inverts under high data heterogeneity. Mechanism analysis reveals a clear dividing line: structural mechanisms that operate round-independently transfer from standard FL; mechanisms that require accumulated training signal do not. Random selection, the non-adaptive baseline, is Pareto-competitive with all purpose-built strategies on accuracy and round efficiency.
+Federated LoRA fine-tuning enables privacy-preserving adaptation of foundation models across data-holders, but the question of which clients should participate in each round has been largely overlooked. Existing client selection strategies, such as FedCS, TiFL, and Oort, were designed and validated in standard federated learning, where training proceeds from random initialization over hundreds to thousands of rounds. Federated LoRA has different characteristic because starting from a pre-trained foundation model compresses convergence into tens of rounds, altering the conditions under which selection operates. We present the first systematic benchmark of these strategies in the Federated LoRA setting, evaluating wall-clock efficiency, round efficiency, model accuracy, and participation fairness on MNLI text classification across three statistical heterogeneity conditions. We found no single strategy wins on all four dimensions. FedCS achieves the fastest wall-clock speed ($2.9\times$ over random) but permanently excludes 73\% of clients and fails to reach target accuracy under strong heterogeneity. TiFL's within-tier speed homogeneity keeps straggler overhead the lowest of any strategy across all conditions, but its tier rebalancing mechanism needs more rounds than convergence allows to complete. Oort's claimed round efficiency advantage does not reproduce, and its exploration mechanism keeps participation near random but does not fully overcome exploitation bias. Mechanisms set up at profiling time transfer to this setting, while mechanisms that need rounds to build up do not. Random selection achieves the best round efficiency and accuracy in all non-IID conditions.
+
 \end{abstract}
 
 \section{Introduction}
@@ -446,7 +447,7 @@ The FedScale trace provides per-device compute latency derived from the AI Bench
 
 \begin{figure}[h]
   \centering
-  \includegraphics[width=0.7\linewidth]{figures/het_compute_latency.png}
+  \includegraphics[width=0.7\linewidth]{assets/figures/het_compute_latency.png}
   \caption{Distribution of per-sample compute latency}
   \label{fig:het_compute_latency}
 \end{figure}
@@ -462,14 +463,14 @@ where $|W_{\text{adapter}}|$ is the adapter payload in kilobytes (KB), $\beta_i$
 
 \begin{figure}[h]
   \centering
-  \includegraphics[width=0.7\linewidth]{figures/het_comm_bandwidth.png}
+  \includegraphics[width=0.7\linewidth]{assets/figures/het_comm_bandwidth.png}
   \caption{Distribution of symmetric network bandwidth across all client profiles}
   \label{fig:het_comm_bandwidth}
 \end{figure}
 
 \begin{figure}[h]
   \centering
-  \includegraphics[width=\linewidth]{figures/het_round_durations.png}
+  \includegraphics[width=\linewidth]{assets/figures/het_round_durations.png}
   \caption{Estimated per-round wall-clock contributions assuming $n = 1000$ training samples per client per epoch and a   $|W_{\text{adapter}}| = 6.47$\,MB LoRA payload. \textbf{Left:} compute time. \textbf{Right:} two-way communication time.}
   \label{fig:het_comm_time}
 \end{figure}
