@@ -11,7 +11,7 @@
 This section presents the empirical results of the benchmark and provides a mechanism transfer analysis. We first describe the evaluation framework in Section~\ref{sec:results_setup}, then report each evaluation dimension in Sections~\ref{sec:straggler}--\ref{sec:fairness}, and finally conduct the mechanism transfer analysis in Section~\ref{sec:mechanism}. Section~\ref{sec:rq_summary} gives direct answers to the research questions.
 
 % ----------------------------------------------------------------
-\subsection{Evaluation Framework}
+\section{Evaluation Framework}
 \label{sec:results_setup}
 % ----------------------------------------------------------------
 
@@ -28,7 +28,7 @@ Figure~\ref{fig:acc_round} shows accuracy versus round on MNLI at $\alpha = 2$, 
 
 
 % ----------------------------------------------------------------
-\subsection{Straggler Mitigation}
+\section{Straggler Mitigation}
 \label{sec:straggler}
 % ----------------------------------------------------------------
 
@@ -60,7 +60,7 @@ Oort's StragOH, by contrast, worsens with heterogeneity, from $1.60$ (IID) to $2
 MRD and StragOH discussed above only describe the cost of a round but not the total training time. That depends on how many rounds each strategy needs, which we turn to next, before combining both into wall-clock time in Section~\ref{sec:wallclock}.
 
 % ----------------------------------------------------------------
-\subsection{Round Efficiency}
+\section{Round Efficiency}
 \label{sec:round_efficiency}
 % ----------------------------------------------------------------
 
@@ -89,7 +89,7 @@ Under IID (right panel of Figure~\ref{fig:acc_round_all} or Figure~\ref{fig:rta_
 The observation that holds across all conditions is that no purpose-built strategy consistently beats Random on round efficiency. Section~\ref{sec:mechanism} examines why, with particular attention to Oort's near-parity with Random, the most counterintuitive result given its design intent.
 
 % ----------------------------------------------------------------
-\subsection{Wall-Clock Efficiency}
+\section{Wall-Clock Efficiency}
 \label{sec:wallclock}
 % ----------------------------------------------------------------
 
@@ -114,7 +114,7 @@ The wall-clock ordering shifts with heterogeneity, mostly through FedCS. As Sect
 Taken together, the three efficiency factors give a consistent answer for the wall-clock dimension of RQ1. No strategy is best on all three. FedCS wins on per-round cost, Random and Oort win on round count, and TiFL wins on within-round spread. FedCS achieves the best wall-clock time when it reaches the target at all, TiFL gives a smaller but more robust gain from straggler control, and Oort's per-round savings are cancelled by its wider spread.
 
 % ----------------------------------------------------------------
-\subsection{Final Model Performance}
+\section{Final Model Performance}
 \label{sec:model_accuracy}
 % ----------------------------------------------------------------
 
@@ -135,7 +135,7 @@ The most severe consequence is at $\alpha = 0.5$. Here FedCS achieves BestAcc $=
 
 
 % ----------------------------------------------------------------
-\subsection{Participation Fairness}
+\section{Participation Fairness}
 \label{sec:fairness}
 % ----------------------------------------------------------------
 
@@ -211,14 +211,14 @@ Oort's fairness degrades consistently with heterogeneity. JFI@$R_{\max}$ is $0.9
 
 
 % ----------------------------------------------------------------
-\subsection{Mechanism Transfer Analysis}
+\section{Mechanism Transfer Analysis}
 \label{sec:mechanism}
 % ----------------------------------------------------------------
 
 We now directly test the mechanism claims from Section~\ref{sec:baselines} against our results, answering RQ2. For each mechanism, we ask whether it works as its paper describes, and we report what we observe.
 
 % ----
-\subsubsection{Straggler Control Mechanisms Work as Designed}
+\subsection{Straggler Control Mechanisms Work as Designed}
 \label{sec:mech_straggler}
 % ----
 
@@ -230,7 +230,7 @@ TiFL's tier homogeneity also transfers cleanly. StragOH stays at 0.37--0.49 acro
 
 
 % ----
-\subsubsection{Oort's Round Efficiency Advantage Does Not Reproduce}
+\subsection{Oort's Round Efficiency Advantage Does Not Reproduce}
 \label{sec:mech_utility}
 % ----
 
@@ -254,7 +254,7 @@ A third potential factor is that pre-trained initialization may reduce inter-cli
 
 
 % ----
-\subsubsection{Gradual Correction Mechanisms Need More Rounds Than Convergence Provides}
+\subsection{Gradual Correction Mechanisms Need More Rounds Than Convergence Provides}
 \label{sec:mech_correction}
 % ----
 
@@ -269,7 +269,7 @@ Two mechanisms are designed to gradually correct participation imbalances over t
 
 
 % ----
-\subsubsection{Mechanism Transfer Analysis Summary}
+\subsection{Mechanism Transfer Analysis Summary}
 \label{sec:mech_summary}
 % ----
 
@@ -279,7 +279,7 @@ We can conclude that the root cause is Federated LoRA's pre-trained initializati
 
 
 % ----------------------------------------------------------------
-\subsection{Summary: Answers to the Research Questions}
+\section{Summary: Answers to the Research Questions}
 \label{sec:rq_summary}
 % ----------------------------------------------------------------
 

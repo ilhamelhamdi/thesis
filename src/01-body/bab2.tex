@@ -74,7 +74,8 @@ A consistent observation across these works is that all of them use random unifo
 \section{Client Selection in Federated Learning}
 %-----------------------------------------------------------------------------%
 
-% TODO: state the client selection as an important phase in federated learning stages.
+In synchronous FL, the server selects a subset of $K$ clients from the available pool of $N$ at each communication round. Because a round cannot complete until every selected client has returned its update, the round duration is determined by the slowest client in the selected cohort. Selecting clients with similar and fast response times therefore directly reduces per-round wall-clock cost and limits straggler exposure. Beyond system efficiency, the selection policy also controls which clients' data contributes to the global model at each round. Repeatedly favouring clients with more informative local gradients can accelerate convergence and reduce the number of rounds needed to reach target accuracy. At the same time, concentrating selection on a subset of fast or high-utility clients risks permanently excluding others, which produces a biased training distribution under non-IID data and raises participation fairness concerns. Client selection is therefore a key lever that simultaneously affects wall-clock efficiency, round efficiency, model accuracy, and participation equity in FL systems.
+
 Existing client selection methods fall into two broad categories: heuristic-based and learning-based \cite{FedRank2024}. Heuristic-based approaches use fixed selection rules driven by explicitly hand-developed signals such as client latency, data size, or training loss. Learning-based approaches train a policy via reinforcement or imitation learning \cite{FAVOR2020, FedRank2024}. This research focuses on heuristic-based approaches because their selection rules are fixed and inspectable, which is essential for characterizing which mechanisms transfer from standard FL to Federated LoRA. Learning-based approaches are left as future work.
 
 % TODO: add paragraph or combine with below paragraph, that discuss about what problems may be influenced by client selection strategies and the common objective of client selection strategies to overcome the problem. The fairness below is one of them. We need to add about wall clock time (straggler problem), convergence efficiency (round efficiency) (and perhaps the combined from both that result in cumulative wall clock efficiency/ TTA for example)
@@ -84,7 +85,7 @@ Participation fairness in client selection has received increasing attention. Po
 \subsection{Client Selection Strategies Under Test}
 \label{sec:baselines}
 
-These three algorithms, FedCS, TiFL, and Oort, represent the three canonical paradigms of heuristic-based client selection: resource-based deadline filtering, latency-based tiering, and utility-based joint optimisation \cite{FedRank2024}. We describe each strategy and state its original mechanism claims explicitly, as these are the claims Section~\ref{sec:results} tests under Federated LoRA.
+These three algorithms, FedCS, TiFL, and Oort, represent the three canonical paradigms of heuristic-based client selection: resource-based deadline filtering, latency-based tiering, and utility-based joint optimisation \cite{FedRank2024}. We describe each strategy and state its original mechanism explicitly, as these are the mechanisms being tested under Federated LoRA discussed in Section~\ref{sec:results}.
 
 \subsubsection{FedCS}
 
@@ -117,9 +118,7 @@ where $T_{\text{cs}}$ is client selection time, $T^d_{\mathbb{S}}$ is distributi
 \end{algorithm}
 
 
-\textbf{FedCS mechanism claims:} (M1) FedCS's hard deadline exclusion eliminates straggler impact. Any client that cannot complete within $T_{\text{round}}$ is excluded, so the round is bounded by construction. (M2) Maximizing $|\mathbb{S}|$ under a time budget maximizes data coverage, which the authors argue leads to better model quality than selecting fewer clients. The tradeoff is that data quality is ignored entirely, while slow clients may be systematically excluded across all rounds with no correction mechanism.
-
-\todo{I think we should change the words from "mechanism claims" to mechanism to test or something else. The main thing is that these mechanism is what  we will discuss in the result and analysis section for its transferability to Federated LoRA}
+\textbf{Mechanisms under evaluation:} (M1) FedCS's hard deadline exclusion eliminates straggler impact. Any client that cannot complete within $T_{\text{round}}$ is excluded, so the round is bounded by construction. (M2) Maximizing $|\mathbb{S}|$ under a time budget maximizes data coverage, which the authors argue leads to better model quality than selecting fewer clients. The tradeoff is that data quality is ignored entirely, while slow clients may be systematically excluded across all rounds with no correction mechanism.
 
 \subsubsection{TiFL}
 
@@ -168,7 +167,7 @@ TiFL's key contribution is the adaptive tier selection algorithm (Algorithm~\ref
 \end{algorithmic}
 \end{algorithm}
 
-\textbf{TiFL mechanism claims:} (M1) Tier homogeneity reduces within-round straggler waits. By selecting clients with similar latency, TiFL eliminates the duration gap between slowest and average client within a round. (M2) The adaptive tier selection algorithm automatically strikes a balance between training time and accuracy by identifying the most underperforming tiers over training \cite{TiFL}. The paper explicitly states: ``TiFL cohesively synergizes the two mechanisms to strike a balance for the training time-accuracy trade-off.``
+\textbf{Mechanisms under evaluation:} (M1) Tier homogeneity reduces within-round straggler waits. By selecting clients with similar latency, TiFL eliminates the duration gap between slowest and average client within a round. (M2) The adaptive tier selection algorithm automatically strikes a balance between training time and accuracy by identifying the most underperforming tiers over training \cite{TiFL}. The paper explicitly states: ``TiFL cohesively synergizes the two mechanisms to strike a balance for the training time-accuracy trade-off.``
 
 
 \subsubsection{Oort}
@@ -222,7 +221,7 @@ A pacer dynamically relaxes $T$ when the cumulative utility plateaus, admitting 
 \end{algorithm}
 
 
-\textbf{Oort mechanism claims:} (M1) High statistical-utility clients improve gradient quality. Oort claims $1.3\times$--$14.1\times$ fewer rounds than random to reach target accuracy and 6.6\%--9.8\% higher final accuracy on image and language benchmarks \cite{Oort}. (M2) The system penalty reduces per-round duration by discounting slow clients. Oort achieves comparable speedup from both statistical and system optimizations (Figure 10 in \cite{Oort}). (M3) The exploration-exploitation strategy with staleness incentives prevents permanent exclusion of any client \cite{Oort}.
+\textbf{Mechanisms under evaluation:} (M1) High statistical-utility clients improve gradient quality. Oort claims $1.3\times$--$14.1\times$ fewer rounds than random to reach target accuracy and 6.6\%--9.8\% higher final accuracy on image and language benchmarks \cite{Oort}. (M2) The system penalty reduces per-round duration by discounting slow clients. Oort achieves comparable speedup from both statistical and system optimizations (Figure 10 in \cite{Oort}). (M3) The exploration-exploitation strategy with staleness incentives prevents permanent exclusion of any client \cite{Oort}.
 
 The system penalty used in Oort is \emph{soft deadline}, which means slow clients can still be selected when their statistical utility is high enough. By this design, Oort does not provide a hard straggler bound. Oort provides a configurable fairness scalar $f \in [0, 1]$ that blends utility-based selection with a resource-usage fairness signal, but the choice of $f$ is left entirely to the developer.
 

@@ -9,7 +9,7 @@ The background, problem statement, research questions, research objectives, rese
 \section{Background}
 \label{sec:background}
 %-----------------------------------------------------------------------------%
-Foundation models (FM) have shown remarkable performance in various tasks, increasing its popularity in real-world applications. Fine tuning foundation models is considered more efficient and practical instead of training models from scratch. However, fine tuning foundation models in real world applications faces many challenges, especially in terms of data privacy and data scarcity. In many domains, such as healthcare, finance, or enterprises, data is often sensitive, so they cannot be easily shared or collected for centralized fine tuning. For example, patient records, financial transactions, and proprietary operational logs are restricted by regulation, by contract, or by institutional policy. Each data holders can fine tune the model by themself, but it would produce suboptimal model performance due to the limited data.  Federated Learning (FL), which was introduced by McMahan et.al. \cite{FedAvg}, become the promising solution to these constraints. In Federated Learning, clients (data holders) can locally train the shared model on its own data. Then, each client send the model update to the server, which then aggregates the model updates from clients to improve the global model. With this design, federated learning become a distributed and collaborative machine learning paradigm that preserves client's data privacy.
+Foundation models (FM) have shown remarkable performance in various tasks, increasing its popularity in real-world applications. Fine tuning foundation models is considered more efficient and practical instead of training models from scratch. However, fine tuning foundation models in real world applications faces many challenges, especially in terms of data privacy and data scarcity. In many domains, such as healthcare, finance, or enterprises, data is often sensitive, so they cannot be easily shared or collected for centralized fine tuning. For example, patient records, financial transactions, and proprietary operational logs are restricted by regulation, by contract, or by institutional policy \cite{HIPAA, GDPR}. Each data holders can fine tune the model by themself, but it would produce suboptimal model performance due to the limited data.  Federated Learning (FL), which was introduced by McMahan et.al. \cite{FedAvg}, become the promising solution to these constraints. In Federated Learning, clients (data holders) can locally train the shared model on its own data. Then, each client send the model update to the server, which then aggregates the model updates from clients to improve the global model. With this design, federated learning become a distributed and collaborative machine learning paradigm that preserves client's data privacy.
 
 \todo{need reference for above use cases or examples, for example healthcare is regulated by HIPAA, while the general use case may be regulated by GDPR}
     
@@ -30,14 +30,10 @@ With LoRA fine tuning integration into federated settings (Federated LoRA), many
 
 The existing client selection strategies in federated learning, such as FedCS, TiFL, and Oort, were designed and evaluated in standard FL, where the training typically starts from randomly initialized models and runs for hundreds to thousands of rounds. By contrast, Federated LoRA takes a pre-trained model as its starting point for training. A study by Nguyen J. et al. \cite{MetaWhereToBegin2023} have confirmed that this setting can cut the number of training rounds and shorten the convergence period. This means existing strategies are now operating in different conditions from where they were designed and evaluated. How they actually behave under this shift has not been comprehensively studied.
 
-\todo{The "why" of choosing these 3 algorithms is described in bab2.tex (Literature Review). Is it more appropriate to keep it in chapter 2 or in this problem statement?}
 
 Each of these strategies was designed to excel on a particular aspect. FedCS \cite{FedCS} prioritizes fast clients to keep round duration short. TiFL \cite{TiFL} groups clients by speed to create homogenous tiers with an adaptive tier selection mechanism that aims to balance efficiency and participation. Oort \cite{Oort} selects clients by jointly consider statistical utility and system utility to speed up round and time efficiency. Whether these strengths actually hold under Federated LoRA is not obvious and it has not been tested. To answer this, the evaluation to each strategies across dimensions that FL practitioners actually care about is needed.
 
 From the training process perspective, practitioners want the training to finish quickly. This means keeping per-round wall-clock time short and reaching good accuracy in as few communication rounds as possible, since both directly reduce computation and communication cost. Beyond efficiency concern, practitioners also concern about participation fairness. Clients who contribute their data and resources to the federation reasonably expect to be included in the training process. When the same clients are persistently excluded, they may disengage from the system, which threatens its long-term sustainability \cite{FairFedCS}. From the deployment perspective, what ultimately matters is final global model performance on the downstream task. 
-
-Among these concerns, we hypothesize that participation fairness is where the compressed convergence window has the most direct consequence. Participation fairness, which is referred as equitable inclusion of clients across rounds, is closely tied to model performance. A strategy that systematically favors certain clients is effectively training on a biased subset of data, which under non-IID distribution can hurt generalization for clients that are rarely or never selected. Some strategies include mechanisms designed to correct this imbalance gradually over the training rounds. Under the shorter runs of Federated LoRA, training may converge before these mechanisms have enough rounds to act. So, the fairness measured at the practical stopping point may be substantially worse than what these strategies would reach in a longer standard FL run. Whether this is what actually happens is one of questions this work is trying to answer.
-\todo{About this fairness hypothesis, the concerns is that it feels like a standalone hypothesis that separated from the RQ. The latter result & analysis have answered the RQ, but feels not directly proves this hypothesis. Should we keep this hypothesis & add the special statement in analysis, or we remove it as it has been included in the RQ 1 fairness dimension}
 
 To the best of our knowledge, no existing study benchmarks FedCS, TiFL, and Oort in the Federated LoRA setting, and none treats participation fairness as a primary evaluation criterion alongside efficiency. This study fills both gaps. Given the scope of this thesis, the focus is on the benchmark evaluation across the four dimensions described above. The systematic characterization of how and why each strategy behaves differently under Federated LoRA is also the main contribution of this work.
 
@@ -48,7 +44,7 @@ To the best of our knowledge, no existing study benchmarks FedCS, TiFL, and Oort
 % ----------------------------------------------------------------
 
 \begin{enumerate}
-    \item \textbf{RQ1.} How do FedCS, TiFL, and Oort perform as client selection strategies under Federated LoRA in terms of wall-clock efficiency, round efficiency, final model accuracy, and participation fairness compared to random selection? \todo{In analysis, we introduce straggler mitigation, measuring per round time efficiency, leaving TTA as cumulative wall clock time efficiency. Should we include it in this RQ1? or both straggler mitigation and TTA are covered in "wall-clock time efficiency"?}
+    \item \textbf{RQ1.} How do FedCS, TiFL, and Oort perform as client selection strategies under Federated LoRA in terms of wall-clock efficiency, round efficiency, final model accuracy, and participation fairness compared to random selection?
     
     \item \textbf{RQ2.} Which mechanisms of these strategies transfer from standard FL to the Federated LoRA setting, and which do not?
 \end{enumerate}
@@ -60,7 +56,7 @@ To the best of our knowledge, no existing study benchmarks FedCS, TiFL, and Oort
 % ----------------------------------------------------------------
 
 \begin{enumerate}
-    \item Systematically evaluate FedCS, TiFL, and Oort as client selection strategies for Federated LoRA by measuring wall-clock time-to-accuracy, round-to-accuracy, final model accuracy, Jain's Fairness Index, and cumulative unique clients explored across statistical heterogeneity levels. \todo{For fairness, we have other metrics like histogram. }
+    \item Systematically evaluate FedCS, TiFL, and Oort as client selection strategies for Federated LoRA by measuring wall-clock time-to-accuracy, round-to-accuracy, final model accuracy, Jain's Fairness Index, and cumulative unique clients explored across statistical heterogeneity levels.
 
     \item Characterize the internal mechanisms of each strategy under Federated LoRA to identify which transfer from standard FL and which do not, with specific attention to how the compressed convergence window affects fairness correction and straggler handling.
 \end{enumerate}
@@ -72,34 +68,33 @@ To the best of our knowledge, no existing study benchmarks FedCS, TiFL, and Oort
 % ----------------------------------------------------------------
 
 \begin{itemize}
-    \item Experiments are performed on a single-cluster HPC testbed using simulation. Resource heterogeneity is simulated by configuring network constraints and injecting computational delays to approximate real-world device diversity, using real-world device traces \cite{FedScale}. This follows standard practice in FL systems research \cite{Oort, PyramidFL}. Results may differ in a true distributed deployment.
+    \item Experiments are performed on a single-cluster HPC testbed using discrete-event simulation for both computation and communication time. Resource heterogeneity is simulated using real-world device traces \cite{FedScale}, following standard practice in FL systems research \cite{Oort, PyramidFL}. Results may differ in a true distributed deployment.
 
-    \item The experimental setup simulates a cross-device-like population of 50 (for BoolQ) and 300 (for MNLI) heterogeneous clients. This provides a controlled setting suitable for systematic comparison of selection strategies. Generalisation to the full cross-device regime with larger client populations is acknowledged as a direction for future work.
+    \item The experimental setup simulates a cross-device-like population of 300 heterogeneous clients for MNLI. This provides a controlled setting for systematic comparison of selection strategies. Generalisation to larger client populations is left for future work.
 
-    \item The task is limited to fine-tuning ModernBERT \cite{ModernBERT} using LoRA for text classification on two datasets: BoolQ (SuperGLUE) and MNLI (GLUE). These tasks are chosen because they span binary and multi-class classification with different dataset scales. Generalisation to larger base models (7B+ parameters) is left for future work.
+    \item The benchmark task is text classification using ModernBERT \cite{ModernBERT} with LoRA on MNLI (GLUE benchmark) \cite{GLUE}, covering three-class sentence-pair classification. Generalisation to larger base models (7B+ parameters) is left for future work.
 
-    \item Although the fairness term has broad meaning and aspects, this research focus on \textbf{participation fairness} as it is tightly related with client selection stage in FL. It is referred as the equitability of client being selected in training rounds, which being measured by Jain's Fairness Index and per-client selection frequency distributions. There are other fairness aspects, such as performance fairnesss, group fairness, and contribution fairness \cite{TowardsFairnessAwareFederatedLearning} which we do not directly focus on. 
+    \item Although the fairness term has broad meaning and aspects, we focus on \textbf{participation fairness} as it is tightly related with client selection stage in FL. It is referred as the equitability of client being selected in training rounds, which being measured by Jain's Fairness Index and per-client selection frequency distributions. There are other fairness aspects, such as performance fairnesss, group fairness, and contribution fairness \cite{TowardsFairnessAwareFederatedLearning} which we do not directly address. 
 \end{itemize}
-
 
 
 %-----------------------------------------------------------------------------%
 \section{Writing Systematics}
 \label{sec:writingSystematics}
 %-----------------------------------------------------------------------------%
-Sistematika penulisan laporan adalah sebagai berikut:
+The structure of this report is as follows.
 \begin{itemize}
 	\item Chapter 1 \babSatu \\
-	    This chapter provides an overview of the research background, problem statement, research questions, research objectives, scope of the research, and writing systematics of the research.
+	    	This chapter provides an overview of the research background, problem statement, research questions, research objectives, scope of the research, and writing systematics of the research.
 	\item Chapter 2 \babDua \\
-	    This chapter reviews key terminology, concepts, and previous research relevant to the topic. It is based on a review of the relevant academic and technical literature and establishes the theoretical foundation for the research.
+	    	This chapter reviews key terminology, concepts, and previous research relevant to the topic. It is based on a review of the relevant academic and technical literature and establishes the theoretical foundation for the research.
 	\item Chapter 3 \babTiga \\
-	    This chapter describes the research methodology, evaluation metrics, benchmarking framework, hardware and software environment, and the overall workflow used to conduct the research.
+        This chapter describes the research methodology. It covers the research design, research workflow, federated learning protocol, benchmark design, experimental scenarios, convergence criterion, and evaluation metrics.
 	\item Chapter 4 \babEmpat \\
-		Apa itu Bab 4?
-	\item Bab 5 \babLima \\
-	    Apa itu Bab 5?
-	\item Bab 6 \kesimpulan \\
-	    Bab ini mencakup kesimpulan akhir penelitian dan saran untuk pengembangan berikutnya.
+    		This chapter documents the design and implementation of the federated simulation used in this research. It covers the system architecture, dataset, data partitioning scheme, model and LoRA configuration, heterogeneity simulation model, and the implementation of each client selection strategy.
+\item Chapter 5 \babLima \\
+    		This chapter presents the experimental results and analysis. It reports performance across five evaluation dimensions, namely straggler mitigation, round efficiency, wall-clock efficiency, model accuracy, and participation fairness, under three statistical heterogeneity conditions. It then conducts a mechanism transfer analysis that examines which aspects of each strategy carry over from standard FL to the Federated LoRA setting, and closes with direct answers to the two research questions.
+\item \kesimpulan \\
+    		This chapter summarizes the findings of the research, draws conclusions that answer the research questions, and identifies the implications of the compressed convergence window for the transferability of existing client selection strategies. It then outlines limitations of the study and directions for future work.
 \end{itemize}
 

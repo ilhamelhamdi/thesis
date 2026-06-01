@@ -120,12 +120,21 @@ Network heterogeneity is captured by a single symmetric bandwidth value (kbps) d
 \end{equation}
 where $|W_{\text{adapter}}|$ is the adapter payload in kilobytes, $\beta_i$ is the assigned bandwidth in kilobits per second, the factor of 8 converts kilobytes to kilobits, and the factor of 2 accounts for both download and upload. With $|W_{\text{adapter}}| = 6.47$ MB, adapter communication takes between 1 and 60 seconds across the bandwidth range present in the FedScale trace.
 
-\subsection{Timing Jitter and Profiling Scheme}
-\label{sec:timing_jitter}
 
-The realized duration of client $i$ in a given round is the sum of its estimated compute time and communication time, multiplied by a log-normal jitter factor. The jitter models the natural non-determinism of real deployments, where actual execution time deviates from historical estimates due to background processes, thermal conditions, and network variability.
+\subsection{Estimated vs.\ Realised Duration}
 
-The distinction between estimated and realized duration matters because the three adaptive strategies use timing information in different ways. FedCS and TiFL both rely on offline (one-time profiling), where the resource estimates collected before training begins are the only basis for all scheduling decisions throughout the full training run. While Oort uses online profiling, updating each client's system utility from the realized duration observed the last time that client participated. Strategies with offline profiling are therefore more exposed to the log-normal jitter because they cannot update their estimates when realized durations diverge from pre-training profiles.
+For each round, two duration values are distinguished. The \emph{estimated duration} is computed deterministically from the client's profile using the formulas above and represents the server's prediction of how long a client will take. Selection strategies that require resource-aware (FedCS and TiFL) use this estimate for scheduling decisions, consistent with how a real server would rely on historical profiling data.
+
+The \emph{realised duration} is the duration actually observed when the client completes its round. To model the non-determinism inherent of real FL deployments --- thermal throttling, foreground contention, transient network congestion --- we apply independent log-normal multiplicative noise to the compute and communication components:
+\[
+    \tilde{t}^{\text{compute}}_i = t^{\text{compute}}_i \cdot \epsilon^c_i,\
+    \qquad\quad
+    \tilde{t}^{\text{comm}}_i = t^{\text{comm}}_i \cdot \epsilon^n_i
+\]
+where $\epsilon^c_i, \epsilon^n_i \sim \text{LogNormal}(-\tfrac{\sigma^2}{2}, \sigma^2)$, parametrised so that $\mathbb{E}[\epsilon] = 1$. This ensures the noise adds unpredictability without changing the average speed of any client, keeping the device profiles as the true ground truth.
+
+The distinction between estimated and realised duration is methodologically important because it separates two different profiling schemes. FedCS and TiFL rely on \emph{offline, one-time profiling}, where the resource estimates collected before training begins are the only basis for scheduling decisions throughout all training rounds. Oort, by contrast, uses \emph{online profiling}. It updates each client's system utility from the realised duration observed in the round the client last participated. By introducing log-normal jitter around the estimated duration, we model the natural non-determinism of real deployments and test how each strategy holds up when realised durations deviate from historical estimates. Strategies that commit to a one-time profile are more exposed to this jitter than strategies that continuously re-estimate.
+
 
 
 %-----------------------------------------------------------------------------%
@@ -147,12 +156,11 @@ FedCS \cite{FedCS} selects clients by estimated completion time, accepting as ma
 
 \textbf{Adaptation: fixed-$K$ cap.} This research fixes $K = 30$ across all strategies to hold the per-round communication budget constant, as described in Section~\ref{sec:fl_protocol}. Under this constraint, FedCS selects the $K$ fastest clients within the deadline. The fastest-first selection heuristic is still preserved, while only the count maximization objective is removed. 
 
-% The deadline $T_{\text{round}}$ is set to the same percentile-based threshold used by Oort (see Section~\ref{sec:oort_impl}), so both strategies operate under a comparable straggler threshold. Algorithm~\ref{alg:fedcs} shows the adapted selection procedure.
-% TODO: the FedCS deadline is set to 750s, capturing the duration of client in at least percentile 75, not same as Oort that use percentile 10 as initial preferred round. 
+The deadline $T_{\text{round}}$ is set to 750 seconds, which corresponds approximately to the 75th percentile of the client duration distribution under the experimental setup. This value was chosen to admit the majority of clients while still excluding the slowest tail.
 
 \begin{algorithm}[h]
 \caption{FedCS selection (adapted)}
-\label{alg:fedcs}
+\label{alg:fedcs_adapted}
 \begin{algorithmic}[1]
 \Require Client pool $\mathcal{C}$, estimated durations $\{d_i\}_{i \in \mathcal{C}}$, deadline $T_{\text{round}}$, target count $K$
 \State $\mathcal{S} \gets \{i \in \mathcal{C} \mid d_i \leq T_{\text{round}}\}$ \Comment{eligible clients within deadline}
@@ -175,7 +183,7 @@ Algorithm~\ref{alg:tifl} shows the adapted TiFL selection and update procedure.
 
 \begin{algorithm}[h]
 \caption{TiFL selection and update (adapted)}
-\label{alg:tifl}
+\label{alg:tifl_adapted}
 \begin{algorithmic}[1]
 \Require Tiers $\{T_1, \ldots, T_m\}$, selection probabilities $\{\theta_j\}$, update interval $I$, round $t$
 \State Sample tier $j$ with probability proportional to $\theta_j$
@@ -206,7 +214,7 @@ Algorithm~\ref{alg:oort} shows the adapted Oort selection procedure.
 
 \begin{algorithm}[h]
 \caption{Oort selection (adapted)}
-\label{alg:oort}
+\label{alg:oort_adapted}
 \begin{algorithmic}[1]
 \Require Client pool $\mathcal{C}$, normalized utilities $\{U_i\}$, preferred duration $T_{\text{preferred}}$, exploration rate $\varepsilon$, participation history
 \State $K_{\text{explore}} \gets \lceil \varepsilon \cdot K \rceil$; \quad $K_{\text{exploit}} \gets K - K_{\text{explore}}$
