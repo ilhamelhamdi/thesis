@@ -3,11 +3,6 @@
 \label{bab:5}
 %-----------------------------------------------------------------------------%
 
-% ================================================================
-\section{Results and Analysis}
-\label{sec:results}
-% ================================================================
-
 This section presents the empirical results of the benchmark and provides a mechanism transfer analysis. We first describe the evaluation framework in Section~\ref{sec:results_setup}, then report each evaluation dimension in Sections~\ref{sec:straggler}--\ref{sec:fairness}, and finally conduct the mechanism transfer analysis in Section~\ref{sec:mechanism}. Section~\ref{sec:rq_summary} gives direct answers to the research questions.
 
 % ----------------------------------------------------------------
@@ -274,7 +269,7 @@ Two mechanisms are designed to gradually correct participation imbalances over t
 
 We observe a consistent pattern. Mechanisms that operate from pre-training profiling and require no signal from the training process, such as FedCS's hard deadline and TiFL's tier homogeneity, reproduce their intended behaviour across all conditions. Mechanisms that must accumulate feedback over rounds, such as TiFL's adaptive rebalancing, Oort's statistical-utility exploitation, and Oort's temporal uncertainty correction, do not complete, or do not produce their claimed benefit, within the convergence horizon.
 
-The factor we attribute this to most directly is the length of the convergence horizon itself. In their original evaluations these mechanisms operated over hundreds of rounds. Oort reports reaching target accuracy in roughly 374--622 rounds~\citep{Oort}, and TiFL and FedCS likewise evaluate over hundreds to thousands of rounds. Under Federated LoRA's pre-trained initialisation, our model plateaus within tens of rounds ($R^* \approx 57$). For TiFL this mismatch is close to deductive: the rebalancing updates every $I=5$ rounds, and our data show it requires roughly 20 cycles ($\approx$100 rounds) to approach uniform participation, which cannot occur within $R^*$. This argument depends only on the update schedule and the observed horizon, not on the specific tier signal used.
+The factor we attribute this to most directly is the length of the convergence horizon itself. In their original evaluations these mechanisms operated over hundreds of rounds. Oort reports reaching target accuracy in roughly 374--622 rounds~\citep{Oort}, and TiFL and FedCS likewise evaluate over hundreds to thousands of rounds. Under Federated LoRA's pre-trained initialisation, our model plateaus within tens of rounds ($R^* \approx 57$). For TiFL, the shortfall follows from the numbers rather than from a noisy measurement. The rebalancing updates once every $I=5$ rounds, and our data show it needs roughly 20 updates ($\approx$100 rounds) to even out participation, whereas the model reaches its practical stopping point at $R^* \approx 57$, allowing only about 11 updates. The mechanism therefore cannot finish within the available rounds, and this holds regardless of which tier signal it uses.
 
 % TODO: what does it mean with "For TiFL this mismatch is close to deductive: the rebalancing updates every $I=5$ rounds, and our data show it requires roughly 20 cycles ($\approx$100 rounds) to approach uniform participation, which cannot occur within $R^*$."
 
