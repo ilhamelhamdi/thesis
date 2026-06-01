@@ -19,6 +19,26 @@ Federated Learning (FL) term was introduced and defined by \citet{FedAvg} as a d
 
 % TODO: Add paragraph to describe the FL diagram above.
 
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=2.4cm,
+  srv/.style={draw, rounded corners, minimum width=5.2cm, minimum height=1.0cm, align=center, font=\footnotesize},
+  cli/.style={draw, rounded corners, minimum width=5.2cm, minimum height=1.2cm, align=center, font=\footnotesize},
+]
+  \node[srv] (srv) {\textbf{Server}\\ global LoRA adapter $\;\cdot\;$ selection policy $\;\cdot\;$ aggregator};
+  \node[cli, below=of srv] (cli) {\textbf{Selected clients} ($K$ of $N$)\\ local data partition $\;\cdot\;$ local LoRA training};
+  \draw[->] ([xshift=-1.4cm]srv.south) -- ([xshift=-1.4cm]cli.north)
+        node[midway, left, font=\scriptsize, align=right] {\textcircled{\scriptsize 2}\\ broadcast\\ adapter};
+  \draw[->, dashed] ([xshift=1.4cm]cli.north) -- ([xshift=1.4cm]srv.south)
+        node[midway, right, font=\scriptsize, align=left] {\textcircled{\scriptsize 4}\\ upload\\ update};
+\end{tikzpicture}
+\caption{One synchronous federated learning round. \textcircled{\scriptsize 1} the server selects $K$ of $N$ clients; \textcircled{\scriptsize 2} it broadcasts the current global LoRA adapter; \textcircled{\scriptsize 3} each selected client trains locally for $E$ epochs on its own data; \textcircled{\scriptsize 4} clients upload their updated adapters; the server aggregates them by weighted average and the cycle repeats.}
+\label{fig:fl_round}
+\end{figure}
+
+A federated learning round proceeds in four steps, shown in Figure~\ref{fig:fl_round}. The server first selects a subset of $K$ clients from the available pool of $N$, then broadcasts the current global LoRA adapter weights to them. Each selected client trains the adapter locally on its private data for $E$ epochs and uploads only the updated adapter. The server aggregates the returned adapters by a sample-weighted average to form the next global model, and the round repeats until a target performance or round budget is reached. Because only the low-rank adapter is exchanged, the per-round communication payload is one to two orders of magnitude smaller than full-model federated training.
+
 % Below is mathematical view on FL
 Standard FL solves the following global objective.
 \begin{equation}

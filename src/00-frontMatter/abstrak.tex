@@ -34,11 +34,11 @@
 
 \vspace*{0.5cm}
 
-\noindent Isi abstrak. \\
+\noindent Federated LoRA fine-tuning memungkinkan adaptasi \textit{foundation model} secara kolaboratif antar pemilik data tanpa mengorbankan privasi, tetapi pertanyaan mengenai klien mana yang sebaiknya berpartisipasi pada setiap ronde sebagian besar masih terabaikan. Strategi pemilihan klien yang ada, seperti FedCS, TiFL, dan Oort, dirancang dan divalidasi pada \textit{federated learning} standar, yang pelatihannya dimulai dari inisialisasi acak dan berlangsung selama ratusan hingga ribuan ronde. Federated LoRA berbeda karena dimulai dari \textit{foundation model} terlatih (pre-trained) sehingga konvergensi terkompresi menjadi puluhan ronde saja, yang mengubah kondisi tempat pemilihan klien beroperasi. Penelitian ini menyajikan \textit{benchmark} sistematis pertama atas ketiga strategi tersebut pada \textit{setting} Federated LoRA, dengan mengevaluasi efisiensi \textit{wall-clock}, efisiensi ronde, akurasi model, dan \textit{fairness} partisipasi pada tugas klasifikasi teks MNLI di tiga kondisi heterogenitas statistik. Hasilnya menunjukkan tidak ada satu strategi pun yang unggul pada keempat dimensi sekaligus. FedCS mencapai kecepatan \textit{wall-clock} tertinggi ($2{,}9\times$ dibanding pemilihan acak) tetapi secara permanen mengeksklusi 73\% klien dan gagal mencapai akurasi target pada heterogenitas tinggi. Homogenitas kecepatan antar-klien dalam satu tier pada TiFL menjaga beban klien lambat (\textit{straggler overhead}) tetap terendah di antara semua strategi pada seluruh kondisi, tetapi mekanisme penyeimbangan tier-nya membutuhkan lebih banyak ronde daripada yang disediakan oleh konvergensi untuk menyelesaikan koreksinya. Keunggulan efisiensi ronde yang diklaim Oort tidak terreproduksi, dan mekanisme eksplorasinya dalam menjaga partisipasi mendekati acak tetapi tidak sepenuhnya mengatasi bias eksploitasi. Mekanisme yang ditetapkan pada tahap \texit{profiling} dapat beralih (transfer) ke \textit{setting} ini, sedangkan mekanisme yang membutuhkan akumulasi sepanjang ronde tidak. Pemilihan acak (\textit{random}) mencapai efisiensi ronde dan akurasi terbaik pada seluruh kondisi non-IID. \\
 
 \vspace*{0.2cm}
 
-\noindent Kata kunci: \\ \f{Keyword} satu, kata kunci dua \\
+\noindent Kata kunci: \\ \textit{Federated Learning}, LoRA, Pemilihan Klien, Mitigasi Klien Lambat, \textit{Fairness} Partisipasi \\
 
 \setstretch{1.4}
 \newpage

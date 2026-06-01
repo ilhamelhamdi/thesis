@@ -15,12 +15,29 @@ The simulation is built on the Flower framework \citep{Flower} running in simula
 
 The overall architecture is illustrated in Figure~\ref{fig:system_architecture}. The server maintains the global model, the selection strategy state, the aggregator, and a simulated clock. At each round, the server selects $K$ clients according to the strategy policy, broadcasts the current global LoRA adapter weights to the selected clients, waits for their local training to complete, and aggregates the returned updates. After aggregation, the server advances the simulated clock by the realized round duration and logs metrics to Weights and Biases (W\&B). The clients run within the Flower simulation runtime: each client loads its assigned data partition, applies the received adapter weights, trains for one local epoch, and returns the updated adapter weights with training metrics.
 
+% \begin{figure}[h]
+%     \centering
+%     % TODO: Insert system architecture diagram (see reference diagram)
+%     \vspace{6cm} % placeholder height
+%     \caption{System architecture of the federated LoRA simulation.}
+%     \label{fig:system_architecture}
+% \end{figure}
+
 \begin{figure}[h]
-    \centering
-    % TODO: Insert system architecture diagram (see reference diagram)
-    \vspace{6cm} % placeholder height
-    \caption{System architecture of the federated LoRA simulation.}
-    \label{fig:system_architecture}
+\centering
+\begin{tikzpicture}[
+  node distance=2.6cm,
+  blk/.style={draw, rounded corners, minimum width=6.4cm, minimum height=1.6cm, align=center, font=\footnotesize},
+]
+  \node[blk] (srv) {\textbf{Server}\\ global LoRA adapter $\;\cdot\;$ selection-strategy state\\ aggregator (FedProx, $\mu{=}0$) $\;\cdot\;$ simulated clock $\;\cdot\;$ W\&B logging};
+  \node[blk, below=of srv] (cli) {\textbf{Client pool (Flower simulation runtime)}\\ $N$ virtual clients, materialised on demand\\ each: data partition $\;\cdot\;$ device profile $\;\cdot\;$ local LoRA training};
+  \draw[->] ([xshift=-1.8cm]srv.south) -- ([xshift=-1.8cm]cli.north)
+        node[midway, left, font=\scriptsize, align=right] {select $K$,\\ broadcast adapter};
+  \draw[->, dashed] ([xshift=1.8cm]cli.north) -- ([xshift=1.8cm]srv.south)
+        node[midway, right, font=\scriptsize, align=left] {return updates\\ + train metrics};
+\end{tikzpicture}
+\caption{System architecture of the federated LoRA simulation. The server holds the global adapter, strategy state, aggregator, and a simulated clock; clients run as virtual actors in the Flower simulation runtime. Each round, the server selects $K$ clients, broadcasts the adapter, collects updates, aggregates, advances the simulated clock by the realised round duration, and logs to W\&B.}
+\label{fig:system_architecture}
 \end{figure}
 
 The full implementation is available at \url{https://github.com/ilhamelhamdi/u-flora}.

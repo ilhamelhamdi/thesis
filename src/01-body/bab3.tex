@@ -23,12 +23,32 @@ The design is categorized as quasi-experimental rather than fully experimental b
 
 The research is carried out across five sequential stages, as illustrated in Figure~\ref{fig:research_workflow}.
 
+% \begin{figure}[h]
+%     \centering
+%     % TODO: Insert research workflow diagram (see reference diagram)
+%     \vspace{6cm} % placeholder height
+%     \caption{Research workflow.}
+%     \label{fig:research_workflow}
+% \end{figure}
+
 \begin{figure}[h]
-    \centering
-    % TODO: Insert research workflow diagram (see reference diagram)
-    \vspace{6cm} % placeholder height
-    \caption{Research workflow.}
-    \label{fig:research_workflow}
+\centering
+\begin{tikzpicture}[
+  node distance=0.7cm,
+  stage/.style={draw, rounded corners, minimum width=9cm, minimum height=0.9cm, align=center, font=\footnotesize},
+]
+  \node[stage] (s1) {1.~Problem identification (research gap, questions, scope)};
+  \node[stage, below=of s1] (s2) {2.~Literature review (FL, LoRA, client selection strategies)};
+  \node[stage, below=of s2] (s3) {3.~Simulation design and implementation (framework, LoRA, heterogeneity, strategies)};
+  \node[stage, below=of s3] (s4) {4.~Experimentation (runs across strategy and heterogeneity configurations)};
+  \node[stage, below=of s4] (s5) {5.~Analysis and conclusion (answering the research questions)};
+  \draw[->] (s1) -- (s2);
+  \draw[->] (s2) -- (s3);
+  \draw[->] (s3) -- (s4);
+  \draw[->] (s4) -- (s5);
+\end{tikzpicture}
+\caption{Research workflow.}
+\label{fig:research_workflow}
 \end{figure}
 
 The first stage is problem identification, where the research gap, research questions, and scope are established based on the open question of how existing client selection strategies behave under Federated LoRA. The second stage is the literature review, covering the relevant theory and prior work on federated learning, parameter-efficient fine-tuning with LoRA, and client selection strategies. The third stage is simulation design and implementation, which includes selecting the FL framework, integrating LoRA into the federated training setup, modeling system and data heterogeneity, and implementing the four strategies. The fourth stage is experimentation, where the simulation is executed across all strategy and heterogeneity configurations and metrics are collected via Weights and Biases. The fifth stage is analysis and conclusion, where the collected results are examined to answer the two research questions stated in Chapter~\ref{bab:1}.
@@ -88,7 +108,9 @@ Three independent random seeds (42, 123, and 456) are used for the two non-IID c
 \label{sec:stopping_point_on_convergence}
 %-----------------------------------------------------------------------------%
 
-This study uses three distinct temporal reference points, which should not be conflated. \textbf{Round-to-Accuracy (RTA)} is the round at which a strategy \emph{first} reaches the target accuracy; it measures learning speed and is a factor in TTA. \textbf{The practical convergence point $R^*$} is the round at which validation accuracy plateaus, detected by patience-based early stopping; it is the round a practitioner would stop at, and the checkpoint at which participation and fairness metrics are read. \textbf{The full budget $R_{\max} = 100$} is the maximum training length, at which post-convergence mechanism effects are read. In our runs RTA $\approx 25$--$36$ and $R^* \approx 57$; the gap reflects that the model keeps improving slightly after first reaching the target. Throughout this thesis, ``compressed convergence horizon'' refers to the $R^*$ horizon, not to RTA.
+This study uses three temporal reference points, which should not be conflated. \textbf{Round-to-Accuracy (RTA)} is the round at which a strategy first reaches the target accuracy; it measures learning speed. \textbf{The practical convergence point $R^*$} is the round at which validation accuracy plateaus, detected by patience-based early stopping; it is where participation and fairness metrics are read. \textbf{The full budget $R_{\max} = 100$} is the maximum training length. In our runs RTA $\approx 25$--$36$ and $R^* \approx 57$. Throughout this thesis, ``compressed convergence horizon'' refers to the $R^*$ horizon, not to RTA.
+
+% TODO: above paragraph, we have RTA approximation and R^* approximation. Should we state them here as it really needs the experimental result? 
 
 Results are reported at two checkpoints: the full training budget $R_{\max} = 100$, and a practical convergence point $R^*$. The convergence point $R^*$ is defined per run through a patience-based early stopping criterion on the global validation accuracy. After a minimum warmup of $R_{\min} = 20$ rounds, $R^*$ is the first round at which accuracy has not improved by more than $\delta = 0.005$ for $P = 10$ consecutive rounds. This represents the point at which a practitioner monitoring training would consider the model converged.
 
