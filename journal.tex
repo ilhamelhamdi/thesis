@@ -144,8 +144,7 @@ With LoRA fine tuning integration into federated settings (Federated LoRA), many
 
 \subsection{Problem Statement}
 
-The existing client selection strategies in federated learning, such as FedCS, TiFL, and Oort, were designed and evaluated in standard FL, where the training typically starts from randomly initialized models and runs
-for hundreds to thousands of rounds. By contrast, Federated LoRA takes a pre-trained model as its starting point for training. A study by Nguyen J. et al. \cite{MetaWhereToBegin2023} have confirmed that this setting can cut the number of training rounds and shorten the convergence period. This means existing strategies are now operating in different conditions from where they were tested and evaluated. How they actually behave under this shift has not been comprehensively studied.
+The existing client selection strategies in federated learning, such as FedCS, TiFL, and Oort, were designed and evaluated in standard FL, where the training typically starts from randomly initialized models and runs for hundreds to thousands of rounds. By contrast, Federated LoRA takes a pre-trained model as its starting point for training. A study by Nguyen J. et al. \cite{MetaWhereToBegin2023} have confirmed that this setting can cut the number of training rounds and shorten the convergence period. This means existing strategies are now operating in different conditions from where they were tested and evaluated. How they actually behave under this shift has not been comprehensively studied.
 
 Each of these strategies was designed to excel on a particular aspect. FedCS \cite{FedCS} prioritizes fast clients to keep round duration short. TiFL \cite{TiFL} groups clients by speed to create homogenous tiers with an adaptive tier selection mechanism that aims to balance efficiency and participation. Oort \cite{Oort} selects clients by jointly consider statistical utility and system utility to speed up convergence. Whether these strengths actually hold under Federated LoRA is not obvious, and it has not been tested. To answer this, we need to evaluate them across dimensions that FL practitioners actually care about.
 
@@ -204,8 +203,7 @@ The theoretical foundation of the research is established in this chapter based 
 
 Federated Learning (FL) was introduced by McMahan et al.\ \cite{FedAvg} as a distributed learning paradigm that trains a shared model across decentralized devices without requiring raw data to leave the client. A central server coordinates training by iteratively distributing the current global model to a subset of clients, collecting their locally computed updates, and aggregating them. This process repeats until the model reaches a target performance.
 
-% TODO: Insert FL round diagram here (global model distribution → local training
-% → update aggregation → next round). A single figure is sufficient.
+% TODO: Insert FL round diagram here (start from model initialization -> client selection -> global model distribution → local training → update aggregation → next round). A single figure is sufficient.
 
 Standard FL solves the global objective
 \begin{equation}

@@ -3,154 +3,46 @@
 \label{bab:3}
 %-----------------------------------------------------------------------------%
 
-% \todo{
-% 	Sejatinya bab ini digunakan untuk membahas inti dari penelitian Anda.
-% 	Sesuaikan saja dengan kebutuhkan Anda: misalkan bab tiga Anda adalah penjelasan terkait desain sistem.
-% }
-
-
-% \section{Research Workflow}
-% % TODO: insert Alur Penelitian diagram here.
-% % The workflow follows five stages:
-% %   (1) literature review and baseline identification,
-% %   (2) experimental setup and heterogeneity simulation design,
-% %   (3) baseline benchmark (Groups 1--3, answering RQ1),
-% %   (4) analysis and algorithm design (answering RQ2), and
-% %   (5) algorithm evaluation (Group 4).
+% \section{Research Stages}
+% TODO: insert Alur Penelitian diagram here.
+% The workflow follows five stages:
+%   (1) Problem identification: determine topic, research questions, and scope
+%   (2) Literature review: FL, PEFT LoRA, Client Selection Strategies
+%   (3) Simulation design and implementation: 
+%       a) Research and design FL framework architecture (Flower.ai)
+%       b) Task, Dataset & Model determination and implementation on FL
+%       c1) Integrate LoRA into FL
+%       c2) System and Data heterogeneity design & implementation (c1 & c2 can be parallel)
+%       d) Implement client selection strategies under test
+%   (4) Experimentation stage,
+%   (5) Analysis evaluatiion result
 
 % % [DIAGRAM PLACEHOLDER]
 
 \section{Federated Learning Setup}
 
-All experiments follow the standard synchronous federated learning protocol. A central server coordinates training across a population of $N$ heterogeneous clients. The client count varies by task: $N = 50$ for BoolQ and $N = 300$ for MNLI. At each round $t$, the server selects $K = 10\% N$  clients according to the selection strategy under evaluation, distributes the current global model to the selected clients, and collects their local updates. The global model is then updated by weighted averaging of the received updates, proportional to each client's number of training samples. This process repeats for $R$ rounds or until the model converges to the target accuracy, whichever comes first.
-
-% The local optimizer is FedProx \cite{FedProx} across all strategies and all experimental groups. This is a deliberate design choice: holding the local optimizer fixed ensures that performance differences between strategies can be attributed to the selection policy rather than to optimization dynamics. FedProx adds a proximal regularization term $\frac{\mu}{2} \| w - w^t \|^2$ to the local objective, which prevents local updates from drifting too far from the global model. The proximal coefficient $\mu$ is set to $0.01$ following the recommended default \cite{FedProx}. \todo{need update}
-
-Each client trains for $E = 1$ local epoch per round, which is the standard practice for cross-device FL \cite{FedAvg}, with batch size 32. The learning rate follows a warmup then cosine decay schedule from $1 \times 10^{-4}$ to $5 \times 10^{-6}$ across the training round.
-
-A preliminary centralized training run (all data, one node) is conducted for each task before the federated experiments. This establishes the upper-bound accuracy for that task, which is used as the reference point for defining the time-to-accuracy target in all experimental groups.
-
-\section{Client Selection Strategy Hyperparameters}
-
-Strategy hyperparameters are listed in Table~\ref{tab:strategy_hparams}. Values follow the original papers' recommendations.
-
-\begin{table}[h]
-\centering
-\caption{Client selection strategy hyperparameters used across all experimental groups.}
-\label{tab:strategy_hparams}
-\begin{tabular}{lll}
-\hline
-Strategy & Hyperparameter & Value \\
-\hline
-Random   & --- & --- \\
-\hline
-FedCS    & Round deadline $T_{round}$ (s)      & 120 \\
-         & Resource-request fraction $C$       & 0.5 \\
-\hline
-TiFL     & Number of tiers                     & 5 \\
-         & Sync (profiling) rounds             & 2 \\
-         & Probability update interval         & 5 \\
-         & Round deadline (s)                  & 360 \\
-\hline
-Oort     & Exploration fraction $\epsilon$     & 0.9 \\
-         & Recency weight $\alpha$             & 0.2 \\
-         & Pacer window (rounds)               & 5 \\
-         & Pacer relaxation $\Delta$ (s)       & 15 \\
-         & Initial deadline $T_0$ (s)          & 120 \\
-         & Utility-cutoff percentile $C$       & 0.95 \\
-         & Max participation rounds            & 5 \\
-         & Utility clip percentile             & 95 \\
-\hline
-\multicolumn{3}{l}{\emph{Common across all strategies:}} \\
-         & Local epochs $E$                    & 1 \\
-         & Local batch size                    & 32 \\
-         & FedProx $\mu$                       & 0.01 \\
-\hline
-\end{tabular}
-\end{table}
-
-\section{Heterogeneity Simulation}
-\label{sec:heterogeneity}
-
-Each client is assigned a device profile capturing its compute capability and network condition. Profiles are drawn from the FedScale device trace \cite{FedScale}, assigned to clients by partition ID before training begins, and held fixed across all experimental groups to ensure comparability. Round wall-clock durations are computed analytically from each client's profile rather than measured on the host machine. This decouples experiment timing from  simulation hardware speed, making runs reproducible across machines and allowing a single GPU to simulate all clients in turn without changing the reported wall-clock metrics.
-
-\subsection{Computational Delay}
-
-The FedScale trace provides per-device compute latency derived from the AI Benchmark dataset \cite{AIBenchmark}. Because the original trace uses MobileNet inference latency, which is not representative of transformer-based model fine-tuning, we resample the \texttt{computation} field of each device from the \textit{GPT-2 124M CPU-F} column of AI Benchmark, which more closely reflects the cost of a forward--backward pass on our 149M-parameter base model. Devices with less than 6\,GB of RAM are excluded, as stable LoRA fine-tuning of ModernBERT-base requires at least this amount of memory. The resulting per-sample compute latency distribution is shown in Figure~\ref{fig:het_compute_latency}.
-
-\begin{figure}[h]
-  \centering
-  \includegraphics[width=0.7\linewidth]{assets/figures/het_compute_latency.png}
-  \caption{Distribution of per-sample compute latency}
-  \label{fig:het_compute_latency}
-\end{figure}
+All experiments here follow the standard synchronous FedAvg protocol \cite{FedAvg}. A central server coordinates training across $N = 300$ heterogeneous clients. At each round $t$, the server selects $K = 30 = 10\% N$  clients according to the selection strategy under evaluation, distributes the current global model to the selected clients, and collects their local updates. The global model is then updated by weighted averaging proportional to each client's number of training samples. Training runs for $R = 100$ rounds.
 
 
-\subsection{Communication Delay}
+Each client performs $E = 1$ local epoch per round with batch size 32, following standard cross-device FL practice \cite{FedAvg}. The local optimizer is AdamW with a warmup then cosine decay schedule from $1 \times 10^{-4}$ to $5 \times 10^{-6}$ across training rounds. FedProx \cite{FedProx} is used as the aggregation framework with proximal coefficient $\mu = 0$, which is equivalent to FedAvg when $E = 1$ since the proximal term has no effect when a single local epoch is performed \cite{FedProx}.
 
-Network heterogeneity is captured by a single symmetric bandwidth value (kbps) drawn from the FedScale trace. In Federated LoRA, only the adapter weights are exchanged each round, while the frozen base model is loaded once at initialisation. The per-round communication time is estimated as
-\[
-    t^{\text{comm}}_i = \frac{2 \cdot 8 \cdot |W_{\text{adapter}}|}{\beta_i}
-\]
-where $|W_{\text{adapter}}|$ is the adapter payload in kilobytes (KB), $\beta_i$ is the client's assigned bandwidth in kilobits per second (kbps), the factor of 8 converts kilobytes to kilobits, and the leading factor of 2 accounts for both download and upload. With $|W_{\text{adapter}}| = 6.47$\,MB (ModernBERT-base + rank-8 LoRA) and a typical mobile bandwidth of 1--10\,Mbps, adapter communication takes on the order of 1--60\,s. The bandwidth distribution across all profiles is shown in Figure~\ref{fig:het_comm_bandwidth}, and the resulting per-round communication time in Figure~\ref{fig:het_comm_time}.
-
-\begin{figure}[h]
-  \centering
-  \includegraphics[width=0.7\linewidth]{assets/figures/het_comm_bandwidth.png}
-  \caption{Distribution of symmetric network bandwidth across all client profiles}
-  \label{fig:het_comm_bandwidth}
-\end{figure}
-
-\begin{figure}[h]
-  \centering
-  \includegraphics[width=\linewidth]{assets/figures/het_round_durations.png}
-  \caption{Estimated per-round wall-clock contributions assuming $n = 1000$ training samples per client per epoch and a   $|W_{\text{adapter}}| = 6.47$\,MB LoRA payload. \textbf{Left:} compute time. \textbf{Right:} two-way communication time.}
-  \label{fig:het_comm_time}
-\end{figure}
-
-\subsection{Estimated vs.\ Realised Duration}
-
-For each round, two duration values are distinguished. The \emph{estimated duration} is computed deterministically from the client's profile using the formulas above and represents the server's prediction of how long a client will take. Selection strategies that require resource-awareness use this estimate for scheduling decisions, consistent with how a real server would rely on historical profiling data.
-
-The \emph{realised duration} is the duration actually observed when the client completes its round. To model the non-determinism inherent of real FL deployments --- thermal throttling, foreground contention, transient network congestion --- we apply independent log-normal multiplicative noise to the compute and communication components:
-\[
-    \tilde{t}^{\text{compute}}_i = t^{\text{compute}}_i \cdot \epsilon^c_i,\
-    \qquad\quad
-    \tilde{t}^{\text{comm}}_i = t^{\text{comm}}_i \cdot \epsilon^n_i
-\]
-where $\epsilon^c_i, \epsilon^n_i \sim \text{LogNormal}(-\tfrac{\sigma^2}{2}, \sigma^2)$, parametrised so that $\mathbb{E}[\epsilon] = 1$. This ensures the noise adds unpredictability without changing the average speed of any client, keeping the device profiles as the true ground truth.
-
+A preliminary centralized training run establishes the upper-bound accuracy for the task, which is used as a reference. The target accuracy threshold for time-to-accuracy reporting is set at 0.80.
 
 
 \section{Dataset, Model, and PEFT Configuration}
 
-\subsection{Tasks and Datasets}
+% TODO: the parent section should has at least one paragraph
 
-Two tasks are used across all experiments. Table~\ref{tab:datasets} summarizes their properties. Each dataset is partitioned via Dirichlet distribution over labelskew \cite{DirichletFL}.
+\subsubsection{Tasks and Datasets}
 
-\begin{table}[h]
-\centering
-\caption{Datasets and partitioning used in this study.}
-\label{tab:datasets}
-\begin{tabular}{llcccccc}
-\hline
-Task  & Source & Train & Val & Classes & Metric & $N$ \\
-\hline
-BoolQ & SuperGLUE \cite{SuperGLUE} & 9,427 & 3,270 & 2 & Accuracy & 50\\
-MNLI  & GLUE \cite{GLUE}           & 393,702 & 9,815 & 3 & Accuracy & 300 \\
-\hline
-\end{tabular}
-\end{table}
+The benchmark task is MNLI \cite{MNLI}, a three-class sentence-pair classification task (entailment, neutral, contradiction) from the GLUE benchmark \cite{GLUE}. MNLI has 393,702 training examples and 9,815 validation examples. Its three-class label structure produces richer label skew under Dirichlet partitioning than binary tasks, and its large training set ensures stable local training across a heterogeneous client pool. The validation split is held centrally and used for all global model evaluations.
 
-\paragraph{BoolQ} is a boolean question-answering task from SuperGLUE \cite{SuperGLUE}. Each example pairs a Wikipedia passage with a yes/no question. The model should predicts \texttt{true}/\texttt{false} via a binary classification head on top of ModernBERT. The binary label structure makes Dirichlet $\alpha = 2$ the fixed partitioning for all experiments involving BoolQ.
+Training data is partitioned across 300 clients using the Dirichlet distribution over label indices \cite{DirichletFL}, $y \sim \text{Dir}(\alpha)$, where $\alpha$ controls the degree of label concentration. Smaller $\alpha$ produces stronger label skew (more non-IID). Three heterogeneity conditions are evaluated, as described in Section~\ref{sec:experimental_scenarios}.
 
-\paragraph{MNLI} \cite{MNLI} is a 3-class sentence-pair classification task (entailment, neutral, contradiction) from GLUE \cite{GLUE}. Its 3-class label structure produces richer label skew under Dirichlet partitioning than binary tasks, and its large training set ensures stable local training. MNLI is the primary task for Group~2, where $\alpha$ is varied across $\{0.5, 2, \infty\}$ to test sensitivity to statistical heterogeneity.
+\subsubsection{Base Model and LoRA Configuration}
+\label{sec:base_model_lora_config}
 
-In all cases the validation split is distributed IID across clients to ensure consistent local evaluation.
-
-\subsection{Base Model and LoRA Configuration}
-
-The encoder model is \texttt{ModernBERT-base} \cite{ModernBERT}, a 149M-parameter encoder-only transformer with rotary positional embeddings and flash attention. LoRA adapters are applied to the QKV projection (\texttt{Wqkv}), the output projection (\texttt{attn.Wo}), and both MLP projections (\texttt{mlp.Wi}, \texttt{mlp.Wo}) of each transformer layer. Table~\ref{tab:lora_config} lists the hyperparameters used in all experiments. With rank $r = 8$, the adapter introduces approximately 1.69M trainable parameters --- 1.12\% of total --- confirming the order-of-magnitude communication reduction claimed in Section~\ref{sec:introduction} relative to full-parameter training.
+The encoder model is \texttt{ModernBERT-base} \cite{ModernBERT}, a 149M-parameter encoder-only transformer with rotary positional embeddings and flash attention. LoRA adapters are applied to the QKV projection (\texttt{Wqkv}), the output projection (\texttt{attn.Wo}), and both MLP projections (\texttt{mlp.Wi}, \texttt{mlp.Wo}) of each transformer layer. Table~\ref{tab:lora_config} lists the hyperparameters used in all experiments. With rank $r = 8$, the adapter introduces approximately 1.69M trainable parameters --- 1.12\% of total --- confirming the order-of-magnitude communication reduction claimed in Section~\ref{sec:peft_lora} relative to full-parameter training.
 
 \begin{table}[h]
 \centering
@@ -169,63 +61,186 @@ Trainable params & $\sim$1,691,138 (1.12\% of total) \\
 \end{tabular}
 \end{table}
 
+\section{Heterogeneity Simulation}
+\label{sec:heterogeneity}
+
+
+Each client is assigned a device profile capturing its compute capability and network condition. Profiles are drawn from the FedScale device trace \cite{FedScale} and held fixed across all experimental groups to ensure comparability. Timing is modeled through discrete-event simulation (DES). Rather than measuring wall-clock time on the host machine, the server maintains a simulated clock and advances it by each client's analytically computed duration when that client completes its round. This decouples experiment timing from simulation hardware speed, making runs reproducible and allowing a single GPU to process all clients sequentially without affecting the reported time metrics.
+
+\subsubsection{Computational Delay}
+
+The FedScale trace provides per-device compute latency derived from the AI Benchmark dataset \cite{AIBenchmark}. Because the original trace uses MobileNet inference latency, which is not representative of transformer-based model fine-tuning in our setting, we resample the \texttt{computation} field of each device from the GPT-2 124M CPU-F column of AI Benchmark, which more closely reflects the cost of a forward-backward pass on our 149M-parameter base model. Devices with less than 6\,GB of RAM are excluded, as stable LoRA fine-tuning of ModernBERT-base requires at least this amount of memory. The resulting per-sample compute latency distribution is shown in Figure~\ref{fig:het_compute_latency}.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.7\linewidth]{assets/figures/het_compute_latency.png}
+  \caption{Distribution of per-sample compute latency}
+  \label{fig:het_compute_latency}
+\end{figure}
+
+The distribution concentrates between 200\,ms and 300\,ms per sample, reflecting the majority of mid-range devices in the FedScale trace. It is right-skewed, with a long tail extending to approximately 1{,}850\,ms for the slowest devices. This skew is what creates the straggler problem in practice, where most clients are fast, but a small fraction can be an order of magnitude slower.
+
+\subsubsection{Communication Delay}
+
+Network heterogeneity is captured by a single symmetric bandwidth value (kbps) drawn from the FedScale trace. In Federated LoRA, only the adapter weights are exchanged each round, while the frozen base model is loaded once at initialisation. The per-round communication time is estimated as
+\[
+    t^{\text{comm}}_i = \frac{2 \cdot 8 \cdot |W_{\text{adapter}}|}{\beta_i}
+\]
+where $|W_{\text{adapter}}|$ is the LoRA adapter payload in kilobytes (KB), $\beta_i$ is the client's assigned bandwidth in kilobits per second (kbps), the factor of 8 converts kilobytes to kilobits, and the leading factor of 2 accounts for both download and upload. With $|W_{\text{adapter}}| = 6.47$\,MB (ModernBERT-base + rank-8 LoRA, see the LoRA config in Section~\ref{sec:base_model_lora_config}) and a typical mobile bandwidth of 1--10\,Mbps, adapter communication takes on the order of 1--60\,s. The bandwidth distribution across all profiles is shown in Figure~\ref{fig:het_comm_bandwidth}, and the resulting per-round communication time in Figure~\ref{fig:het_comm_time}.
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=0.7\linewidth]{assets/figures/het_comm_bandwidth.png}
+  \caption{Distribution of symmetric network bandwidth across all client profiles}
+  \label{fig:het_comm_bandwidth}
+\end{figure}
+
+\begin{figure}[h]
+  \centering
+  \includegraphics[width=\linewidth]{assets/figures/het_round_durations.png}
+  \caption{Estimated per-round wall-clock contributions assuming $n = 1000$ training samples per client per epoch and a   $|W_{\text{adapter}}| = 6.47$\,MB LoRA payload. \textbf{Left:} compute time. \textbf{Right:} two-way communication time.}
+  \label{fig:het_comm_time}
+\end{figure}
+
+\subsubsection{Estimated vs.\ Realised Duration}
+
+For each round, two duration values are distinguished. The \emph{estimated duration} is computed deterministically from the client's profile using the formulas above and represents the server's prediction of how long a client will take. Selection strategies that require resource-aware (FedCS and TiFL) use this estimate for scheduling decisions, consistent with how a real server would rely on historical profiling data.
+
+The \emph{realised duration} is the duration actually observed when the client completes its round. To model the non-determinism inherent of real FL deployments --- thermal throttling, foreground contention, transient network congestion --- we apply independent log-normal multiplicative noise to the compute and communication components:
+\[
+    \tilde{t}^{\text{compute}}_i = t^{\text{compute}}_i \cdot \epsilon^c_i,\
+    \qquad\quad
+    \tilde{t}^{\text{comm}}_i = t^{\text{comm}}_i \cdot \epsilon^n_i
+\]
+where $\epsilon^c_i, \epsilon^n_i \sim \text{LogNormal}(-\tfrac{\sigma^2}{2}, \sigma^2)$, parametrised so that $\mathbb{E}[\epsilon] = 1$. This ensures the noise adds unpredictability without changing the average speed of any client, keeping the device profiles as the true ground truth.
+
+The distinction between estimated and realised duration is methodologically important because it separates two different profiling schemes. FedCS and TiFL rely on \emph{offline, one-time profiling}, where the resource estimates collected before training begins are the only basis for scheduling decisions throughout all training rounds. Oort, by contrast, uses \emph{online profiling}. It updates each client's system utility from the realised duration observed in the round the client last participated. By introducing log-normal jitter around the estimated duration, we model the natural non-determinism of real deployments and test how each strategy holds up when realised durations deviate from historical estimates. Strategies that commit to a one-time profile are more exposed to this jitter than strategies that continuously re-estimate.
+
+
 \section{Experimental Scenarios}
 \label{sec:experimental_scenarios}
 
-Experiments are organized into two groups. All use $\mu = 0$, $E = 1$ local epoch, and batch size 32. Each configuration is run with three independent seeds (42, 123, 456).
 
-\subsection{Group 1 --- Main Benchmark}
-
-Group~1 evaluates all four client selection strategies --- Random, FedCS, TiFL, and Oort --- on both BoolQ and MNLI under moderate statistical heterogeneity ($\alpha = 2$) and realistic system heterogeneity (Section~\ref{sec:heterogeneity}). This directly answers RQ1 and tests P1 and P2. The target accuracy is set based on the centralized upper-bound accuracy from preliminary training runs.
+All experiments use MNLI with $N = 300$ clients, $K = 30$ clients selected per round, and $R = 100$ training rounds. Three statistical heterogeneity conditions are evaluated.
 
 \begin{table}[h]
 \centering
-\caption{Group 1 configuration.}
-\begin{tabular}{lll}
-\hline
-Parameter & BoolQ & MNLI \\
-\hline
-$N$ clients & 50 & 300 \\
-$K$ selected & 5 & 30 \\
-Rounds $R$ & 100 & 50 \\
-Target accuracy & 80\% & 90\% \\
-\hline
+\caption{Experimental configuration and heterogeneity conditions.}
+\label{tab:experiment_config}
+\begin{tabular}{lcccc}
+\toprule
+Condition & $\alpha$ & Seeds & Heterogeneity level & Primary use \\
+\midrule
+High non-IID & 0.5 & 3 & Strong label concentration & Cross-heterogeneity analysis \\
+Moderate non-IID & 2.0 & 3 & Moderate label skew & Main strategy comparison \\
+IID & $\infty$ & 1 & Uniform distribution & Control baseline \\
+\bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Group 2 --- Statistical Heterogeneity Sensitivity}
+The $\alpha = 2$ condition serves as the primary benchmark for per-strategy comparison. The $\alpha = 0.5$ and IID conditions test how strategy behavior and mechanism efficacy change with heterogeneity level. Three independent seeds (42, 123, 456) are used for non-IID conditions; a single seed is used for IID as preliminary runs confirmed minimal variance under uniform data distribution.
 
-Group~2 tests how strategy behavior changes with statistical heterogeneity, using MNLI at the Group~1 system configuration. Three conditions are evaluated as follows.
+Evaluating across three heterogeneity conditions serves two purposes. First, it tests whether strategy behavior is robust or data-distribution-dependent. A mechanism that works under moderate non-IID but breaks under strong non-IID is less reliable than one that holds across conditions, even if both reach the same accuracy at $\alpha = 2$. Second, it lets us measure how the mechanisms interact with the degree of label skew. FedCS's exclusion penalty, TiFL's tier accuracy signal, and Oort's statistical utility all depend on how varied the data is across clients. The three conditions span the practical range from uniformly distributed (IID) to strongly concentrated ($\alpha = 0.5$), so any data-dependent effect should be visible in the trend across conditions.
 
-\begin{enumerate}
-    \item \textbf{IID} ($\alpha \to \infty$): uniform label distribution.
-    \item \textbf{Moderate non-IID} ($\alpha = 2$): results shared directly from Group~1.
-    \item \textbf{High non-IID} ($\alpha = 0.5$): strong label concentration.
-\end{enumerate}
+\todo{Display the data distribution across all of clients (class distribution and number of samples per client) for each heterogeneity level}
 
-The primary question for Group~2 is whether the participation concentration predicted by P widens under stronger heterogeneity, and whether the loss-utility CV trajectory changes with heterogeneity level.
+\section{Strategy Hyperparameters and Adaptations}
+\label{sec:adaptations}
 
-% TODO: experimental scenarios explanation and table here.
+Table~\ref{tab:strategy_hparams} lists the hyperparameters for each strategies. 
+
+\begin{table}[h]
+\centering
+\caption{Client selection strategy hyperparameters.}
+\label{tab:strategy_hparams}
+\begin{tabular}{lll}
+\toprule
+Strategy & Hyperparameter & Value \\
+\midrule
+Random   & --- & --- \\
+\midrule
+FedCS    & Round deadline $T_{\text{round}}$ (s) & 750 \\
+         & Resource-request fraction $C$         & 0.5 \\
+\midrule
+TiFL     & Number of tiers                       & 6 \\
+         & Profiling (sync) rounds               & 3 \\
+         & Probability update interval $I$       & 5 \\
+\midrule
+Oort     & Exploration fraction $\varepsilon$    & 0.9 \\
+         & $\varepsilon$ decay (per round)       & 0.98 \\
+         & Minimum $\varepsilon$                 & 0.2 \\
+         & Straggler penalty $\alpha$            & 2.0 \\
+         & Pacer window $W$ (rounds)             & 10 \\
+         & Initial T percentile $p_0$            & 10 \\
+         & Pacer increment $\Delta p$            & 10 percentile points \\
+         & Utility cutoff $c$                    & 0.95 \\
+         & Max participation rounds              & 20 \\
+\midrule
+\multicolumn{3}{l}{\emph{Common to all strategies:}} \\
+         & Local epochs $E$                      & 1 \\
+         & Local batch size                      & 32 \\
+         & FedProx $\mu$                         & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+We do some adaptations for each strategies where it may deviates from the original papers. Those adaptation are required by our experimental setting .We consider these as methodological adaptation rather than an error. The adaptations are describe below.
+
+\subsubsection{FedCS: Fixed-$K$ Selection}
+
+In the original FedCS, $K$ is a variable output determined by how many clients fit within $T_{\text{round}}$. The FedCS's authors consider it as the client count maximization output with given time deadline. This study fixes $K = 30 = 10\% N$ across all strategies to control the per-round communication budget, ensuring that differences between strategies can be attributed to \emph{which} clients are selected rather than \emph{how many}. Under fixed $K$, FedCS selects the $K$ fastest clients within the deadline, which preserves its fastest-first selection heuristic while removing count-maximization as a variable. This is a deliberate scope decision as we want to evaluate FedCS's selection heuristic, not its native count-maximization premise.
+
+\subsubsection{TiFL: Loss-Based Tier Signal}
+
+The original TiFL adaptive mechanism (Algorithm~\ref{alg:tifl}) uses per-tier accuracy computed on tier-specific validation data to identify underperforming tiers. This requires a validation split whose distribution corresponds to each tier's or clients' training distribution. Unfortunately, MNLI does not provide such a split. It only provide a single global validation set. We may apply a separate Dirichlet partition. However it would produce tier-specific validation subsets that are statistically independent of the corresponding training partitions, since both being drawn independently. Such subsets would not reflect the actual data distribution of any tier and would therefore not produce a meaningful accuracy signal for tier rebalancing.
+
+We therefore substitute per-tier average training loss as the tier performance indicator. Training loss is computed on each client's local data, provides a well-defined per-tier aggregate, and is a standard proxy for data utility in FL \cite{Oort}. The direction mapping is inverted consistently: higher loss $\Rightarrow$ higher selection probability, mirroring the original lower accuracy $\Rightarrow$ higher probability direction. This substitution is the only available choice given the validation scheme. It does not change TiFL's structural mechanism.
+
+\subsubsection{Oort: Percentile-Based Preferred Duration}
+
+The original Oort uses a fixed initial $T$ (in seconds) with absolute increments $\Delta$ (also in seconds) for the pacer. This requires hand-tuning $T$ to the specific client speed distribution, creating a calibration dependency that may silently neuter the system penalty if $T$ is set above most clients' durations. We replace the absolute-seconds parametrization with a \emph{percentile-based} $T$: at each round, $T$ is computed as the $p$-th percentile of the live observed client duration distribution, where $p$ starts at 10 and the pacer relaxes it upward by $\Delta p = 10$ percentile points when utility plateaus. This makes the system penalty self-calibrating across heterogeneity conditions: the penalty fires for the slowest $(100 - p)\%$ of clients by construction, regardless of the absolute speed scale.
+
+
 
 \section{Evaluation Metrics}
 
-Four primary metrics are used to compare strategies. All metrics are computed from the server's view of the global model and the aggregated client participation record.
+Four primary metrics compare strategies across the four evaluation dimensions identified in the Problem Statement.
 
-\begin{itemize}
-    \item \textbf{Wall-clock Time-to-Accuracy (TTA).} The cumulative wall-clock time from the start of training until the global model first reaches the target accuracy. Wall-clock time per round is the maximum client duration.
+\textbf{Round-to-Accuracy (RTA)} is the number of communication rounds to first reach the target accuracy (0.80). This isolates selection policy quality from hardware effects. A strategy with lower RTA selects clients whose data provides more informative gradient updates per round, independently of how long those rounds take.
 
-    \item \textbf{Round-to-Accuracy (RTA).} The number of communication rounds to first reach the target accuracy. Reported alongside TTA to separate round efficiency (gradient quality) from time efficiency (hardware speed effects).
+\textbf{Wall-clock Time-to-Accuracy (TTA)} is the cumulative wall-clock time from training start until the target accuracy is first reached. In a synchronous setting, each round lasts as long as its slowest selected client, so the wall-clock time of a round equals the mean cohort duration inflated by the straggler overhead. Summing over the rounds needed to reach the target gives the approximate decomposition $\text{TTA} \approx \text{RTA} \times \text{MRD} \times (1 + \text{StragOH})$, where MRD and StragOH are defined below. TTA captures the practitioner's actual waiting time, and the decomposition lets us attribute it to round count, cohort speed, and within-round spread separately.
 
-    \item \textbf{Final accuracy.} The global model accuracy on the full validation set at the last round of training.
 
-    \item \textbf{Jain's Fairness Index (JFI).} Computed over the cumulative participation count distribution across all $N$ clients at the end of training:
-    \[
-        \text{JFI} = \frac{\left(\sum_{i=1}^{N} x_i\right)^2}{N \cdot \sum_{i=1}^{N} x_i^2}
-    \]
-    where $x_i$ is the number of rounds in which client $i$ was selected. A value of 1.0 indicates perfectly uniform participation.
-\end{itemize}
+\textbf{Best accuracy (BestAcc)} is the highest global accuracy on the validation set achieved at any round during training. This measures the model quality ceiling each strategy can reach, independently of when training stops.
 
-In addition to the primary metrics, the following are logged per round for mechanistic analysis of prediction P: cumulative unique clients explored (the primary diagnostic for participation concentration), per-client training loss (for loss-utility CV characterisation across heterogeneity levels), round duration breakdown by compute and communication component, and strategy-internal signals such as Oort utility scores and TiFL tier selection probabilities.
+\textbf{Participation Fairness (JFI)} is Jain's Fairness Index over cumulative participation counts:
+\[
+    \text{JFI} = \frac{\left(\sum_{i=1}^{N} x_i\right)^2}{N \cdot \sum_{i=1}^{N} x_i^2}
+\]
+where $x_i$ is the number of rounds client $i$ was selected. JFI = 1 indicates perfectly uniform participation.
+
+In addition to these primary metrics, the following secondary metrics are reported.
+
+\textbf{Mean Round Duration (MRD)} is the mean of the per-round mean client (cohort) duration up to $R^*$ (defined below). MRD captures cohort speed: a lower MRD means the strategy selects faster clients on average. The wall-clock time of a round is MRD inflated by the straggler overhead, so MRD and StragOH together determine per-round wall-clock cost.
+
+\textbf{Straggler Overhead (StragOH)} measures how much each round is inflated by its slowest client:
+\[
+    \text{StragOH} = \left\langle \frac{\max_i D_i^{(r)}}{\text{mean}_i D_i^{(r)}} - 1 \right\rangle_r
+\]
+where $D_i^{(r)}$ is the realised duration of selected client $i$ in round $r$, and $\langle \cdot \rangle_r$ denotes the mean over rounds. In synchronous FL, the round wall-clock equals the maximum duration, so the straggler forces all other clients to wait $\max - \text{mean}$ seconds beyond the average completion time. StragOH normalizes this idle fraction by mean duration: StragOH~$= 0$ means all clients finish simultaneously; StragOH~$= 1$ means the slowest client doubles the expected round time.
+
+\textbf{Never Selected ($N_{\text{excl}}$)} is the count of clients never selected by round $R^*$. This gives an interpretable complement to JFI, showing how many clients the strategy structurally excludes.
+
+\textbf{$\Delta$JFI} $= \text{JFI}_{R_{\max}} - \text{JFI}_{R^*}$ measures the post-convergence fairness recovery --- how much a strategy's fairness mechanism improves participation equity between the practical stopping point and the end of the training budget. A large $\Delta$JFI indicates a mechanism that needs rounds beyond convergence to complete its corrective work.
+
+\subsubsection{Practical Stopping Point on Convergence $R^*$}
+\label{sec:stopping_point_on_convergence}
+
+To establish a principled stopping point that reflects real deployment behaviour, we define $R^*$ as the round at which a patience-based early stopping criterion fires on validation accuracy: after $R_{\min} = 20$ warmup rounds, $R^*$ is the first round where accuracy has not improved by more than $\delta = 0.001$ for $P = 10$ consecutive rounds. This represents the round at which a practitioner monitoring validation accuracy would halt training. Results are reported at two checkpoints: $R^*$ (practitioner-facing) and $R_{\max} = 100$ (full training budget), capturing both the practical outcome and any post-convergence mechanism effects.
+
+This use of a patience-based convergence point as the practical stopping checkpoint follows prior fairness-aware selection work, which likewise evaluates at an early-stopping convergence point rather than a fixed budget \cite{FairFedCS}.
+
 
 \section{Implementation and Testbed}
 
