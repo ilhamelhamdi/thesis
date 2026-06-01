@@ -11,7 +11,7 @@ This chapter documents the design and implementation of the simulation used in t
 \label{sec:system_architecture}
 %-----------------------------------------------------------------------------%
 
-The simulation is built on the Flower framework \cite{Flower} running in simulation mode. In this mode, Flower manages client execution as virtual actors on a single machine, scheduling and materializing client processes as GPU resources become available. This makes it possible to simulate $N = 300$ clients on a single GPU without holding all client model instances in memory at the same time.
+The simulation is built on the Flower framework \citep{Flower} running in simulation mode. In this mode, Flower manages client execution as virtual actors on a single machine, scheduling and materializing client processes as GPU resources become available. This makes it possible to simulate $N = 300$ clients on a single GPU without holding all client model instances in memory at the same time.
 
 The overall architecture is illustrated in Figure~\ref{fig:system_architecture}. The server maintains the global model, the selection strategy state, the aggregator, and a simulated clock. At each round, the server selects $K$ clients according to the strategy policy, broadcasts the current global LoRA adapter weights to the selected clients, waits for their local training to complete, and aggregates the returned updates. After aggregation, the server advances the simulated clock by the realized round duration and logs metrics to Weights and Biases (W\&B). The clients run within the Flower simulation runtime: each client loads its assigned data partition, applies the received adapter weights, trains for one local epoch, and returns the updated adapter weights with training metrics.
 
@@ -31,7 +31,7 @@ The full implementation is available at \url{https://github.com/ilhamelhamdi/u-f
 \label{sec:dataset_task}
 %-----------------------------------------------------------------------------%
 
-The benchmark task is Multi-Genre Natural Language Inference (MNLI) \cite{MNLI}, a three-class sentence-pair classification task from the GLUE benchmark \cite{GLUE}. Given a premise-hypothesis pair, the model must predict one of three labels: entailment, neutral, or contradiction. MNLI has 393,702 training examples and 9,815 matched validation examples. The validation split is held centrally at the server and is used for all global model evaluations throughout training.
+The benchmark task is Multi-Genre Natural Language Inference (MNLI) \citep{MNLI}, a three-class sentence-pair classification task from the GLUE benchmark \citep{GLUE}. Given a premise-hypothesis pair, the model must predict one of three labels: entailment, neutral, or contradiction. MNLI has 393,702 training examples and 9,815 matched validation examples. The validation split is held centrally at the server and is used for all global model evaluations throughout training.
 
 MNLI is selected for two reasons. Its three-class label structure produces richer label concentration under Dirichlet partitioning than a binary classification task, making the non-IID conditions more meaningful for testing how strategies respond to statistical heterogeneity. The large training set also ensures that each of the $N = 300$ clients receives a local partition sufficient for stable single-epoch training even under strong non-IID conditions ($\alpha = 0.5$).
 
@@ -41,7 +41,7 @@ MNLI is selected for two reasons. Its three-class label structure produces riche
 \label{sec:data_partitioning}
 %-----------------------------------------------------------------------------%
 
-Training data is distributed across $N = 300$ clients using Dirichlet label partitioning \cite{DirichletFL}. For each class, the fraction assigned to each client is drawn from a Dirichlet distribution with concentration parameter $\alpha$:
+Training data is distributed across $N = 300$ clients using Dirichlet label partitioning \citep{DirichletFL}. For each class, the fraction assigned to each client is drawn from a Dirichlet distribution with concentration parameter $\alpha$:
 \begin{equation}
     p_k \sim \text{Dir}(\alpha), \quad k = 1, \ldots, N.
     \label{eq:dirichlet}
@@ -64,7 +64,7 @@ Figure~\ref{fig:dirichlet_dist} shows the per-client label distribution for each
 \label{sec:model_lora_config}
 %-----------------------------------------------------------------------------%
 
-The base model is \texttt{ModernBERT-base} \cite{ModernBERT}, a 149M-parameter encoder-only transformer with rotary positional embeddings and flash attention. It is selected because it represents a modern, efficient encoder architecture that is well-suited for classification tasks and tractable for federated simulation on a single GPU. Its pre-trained weights provide the starting point from which the Federated LoRA fine-tuning proceeds.
+The base model is \texttt{ModernBERT-base} \citep{ModernBERT}, a 149M-parameter encoder-only transformer with rotary positional embeddings and flash attention. It is selected because it represents a modern, efficient encoder architecture that is well-suited for classification tasks and tractable for federated simulation on a single GPU. Its pre-trained weights provide the starting point from which the Federated LoRA fine-tuning proceeds.
 
 LoRA adapters are inserted into four projection types in each transformer layer: the QKV projection (\texttt{Wqkv}), the attention output projection (\texttt{attn.Wo}), and both MLP projections (\texttt{mlp.Wi} and \texttt{mlp.Wo}). The full LoRA configuration is listed in Table~\ref{tab:lora_config}. With rank $r = 8$, the adapter introduces approximately 1.69 million trainable parameters, representing 1.12\% of the total model size. In each federation round, only these adapter weights are transmitted between the server and clients, reducing the per-round communication cost by roughly two orders of magnitude compared to full-parameter fine-tuning of the same base model.
 
@@ -92,14 +92,14 @@ Adapter payload           & $\approx$6.47 MB \\
 \label{sec:heterogeneity}
 %-----------------------------------------------------------------------------%
 
-Each client is assigned a device profile that specifies its computational speed and network bandwidth. Profiles are drawn from the FedScale device trace \cite{FedScale} and remain fixed for all experiments, so the same client always has the same hardware characteristics regardless of which strategy or seed is being run. This ensures that differences in results across strategy conditions reflect differences in selection policy rather than differences in the client population each strategy encounters.
+Each client is assigned a device profile that specifies its computational speed and network bandwidth. Profiles are drawn from the FedScale device trace \citep{FedScale} and remain fixed for all experiments, so the same client always has the same hardware characteristics regardless of which strategy or seed is being run. This ensures that differences in results across strategy conditions reflect differences in selection policy rather than differences in the client population each strategy encounters.
 
 Timing in the simulation uses a discrete-event simulation (DES) model. Rather than measuring actual wall-clock time on the host machine, the server maintains a simulated clock and advances it by each client's analytically computed duration at the end of each round. This decouples the reported time metrics from the speed of the host hardware, making runs reproducible and comparable across different machines.
 
 \subsection{Computational Delay}
 \label{sec:compute_delay}
 
-The FedScale trace provides a per-device compute latency field derived from the AI Benchmark dataset \cite{AIBenchmark}. The original field uses MobileNet inference latency, which does not represent the cost of a forward-backward pass on a 149M-parameter transformer. To address this, the \texttt{computation} field of each device is resampled from the GPT-2 124M CPU-F column of AI Benchmark, which reflects transformer-based computation at a comparable parameter scale. Devices with less than 6 GB of RAM are excluded, since stable LoRA fine-tuning of ModernBERT-base requires at least this amount of memory.
+The FedScale trace provides a per-device compute latency field derived from the AI Benchmark dataset \citep{AIBenchmark}. The original field uses MobileNet inference latency, which does not represent the cost of a forward-backward pass on a 149M-parameter transformer. To address this, the \texttt{computation} field of each device is resampled from the GPT-2 124M CPU-F column of AI Benchmark, which reflects transformer-based computation at a comparable parameter scale. Devices with less than 6 GB of RAM are excluded, since stable LoRA fine-tuning of ModernBERT-base requires at least this amount of memory.
 
 The resulting per-sample compute latency distribution is shown in Figure~\ref{fig:compute_latency_dist}. The distribution is concentrated between 200 ms and 300 ms per sample for the majority of devices, with a right-skewed tail extending to approximately 1,850 ms for the slowest devices. This skew creates the straggler problem in practice, where most clients are fast, but a small fraction take substantially longer.
 
@@ -152,7 +152,7 @@ Random selection is the control baseline. At each round, $K = 30$ clients are dr
 \subsection{FedCS}
 \label{sec:fedcs_impl}
 
-FedCS \cite{FedCS} selects clients by estimated completion time, accepting as many clients as possible within a round deadline $T_{\text{round}}$. In its original formulation, $K$ is a variable that the selection procedure maximizes subject to the deadline constraint.
+FedCS \citep{FedCS} selects clients by estimated completion time, accepting as many clients as possible within a round deadline $T_{\text{round}}$. In its original formulation, $K$ is a variable that the selection procedure maximizes subject to the deadline constraint.
 
 \textbf{Adaptation: fixed-$K$ cap.} This research fixes $K = 30$ across all strategies to hold the per-round communication budget constant, as described in Section~\ref{sec:fl_protocol}. Under this constraint, FedCS selects the $K$ fastest clients within the deadline. The fastest-first selection heuristic is still preserved, while only the count maximization objective is removed. 
 
@@ -172,7 +172,7 @@ The deadline $T_{\text{round}}$ is set to 750 seconds, which corresponds approxi
 \subsection{TiFL}
 \label{sec:tifl_impl}
 
-TiFL \cite{TiFL} partitions clients into $m$ tiers by response latency, selects one tier per round, and draws $K$ clients uniformly from that tier. The tier selection probability is adjusted periodically based on per-tier model performance, shifting probability mass toward tiers where the model is performing worse.
+TiFL \citep{TiFL} partitions clients into $m$ tiers by response latency, selects one tier per round, and draws $K$ clients uniformly from that tier. The tier selection probability is adjusted periodically based on per-tier model performance, shifting probability mass toward tiers where the model is performing worse.
 
 \textbf{Adaptation: loss-based tier signal.} The original TiFL uses per-tier accuracy computed on tier-specific validation data to identify underperforming tiers. MNLI provides only a single global validation set. Creating a separate Dirichlet partition for per-tier validation would produce subsets that are statistically independent of the training partitions, since both are drawn independently from the global label distribution. These subsets would not reflect each tier's actual data distribution and would not produce a meaningful performance signal for tier rebalancing. Per-tier average training loss is used instead as the performance indicator, computed on each client's local data and averaged per tier. The direction of the mapping is inverted to maintain consistency with the original mechanism: higher loss implies higher selection probability, which mirrors the original lower accuracy implies higher probability direction. This substitution is the only available option given the evaluation setup.
 
@@ -201,7 +201,7 @@ Algorithm~\ref{alg:tifl} shows the adapted TiFL selection and update procedure.
 \subsection{Oort}
 \label{sec:oort_impl}
 
-Oort \cite{Oort} scores clients by a combined utility that captures statistical utility (based on local training loss) and system utility (based on estimated completion time). Each round allocates a fraction $\varepsilon$ of $K$ slots to exploration among clients not recently selected, and the remainder to exploitation of the highest-scoring clients.
+Oort \citep{Oort} scores clients by a combined utility that captures statistical utility (based on local training loss) and system utility (based on estimated completion time). Each round allocates a fraction $\varepsilon$ of $K$ slots to exploration among clients not recently selected, and the remainder to exploitation of the highest-scoring clients.
 
 \textbf{Adaptation: percentile-based preferred duration.} The original Oort sets $T_{\text{preferred}}$ as a fixed value in seconds, which requires manual calibration to the client speed distribution. If $T$ is set above most clients' durations, the system penalty that is meant to discourage slow clients fires for no one, silently disabling the straggler control mechanism. This research sets $T_{\text{preferred}}$ at each round to the $p$-th percentile of the observed client duration distribution, starting at $p = 10$ and relaxing upward by $\Delta p = 10$ percentile points each time the pacer detects that utility has plateaued. This makes the threshold self-calibrating: the penalty fires for the slowest $(100 - p)\%$ of clients by construction, regardless of the absolute time scale.
 
