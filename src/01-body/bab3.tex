@@ -118,9 +118,16 @@ where MRD and StragOH are defined below. This decomposition makes it possible to
 \end{equation}
 where $x_i$ is the number of rounds client $i$ was selected. JFI $= 1$ indicates perfectly uniform participation. A value below 1 reflects concentration of selection among a subset of clients.
 
-In addition to the four primary metrics, the following secondary metrics are reported. \textbf{Mean Round Duration (MRD)} is the mean of the per-round average cohort duration up to $R^*$, capturing the typical client speed selected by each strategy. \textbf{Straggler Overhead (StragOH)} measures how much the slowest client in each round inflates the round duration beyond the cohort mean:
-\begin{equation}
-    \text{StragOH} = \left\langle \frac{\max_i D_i^{(r)}}{\text{mean}_i D_i^{(r)}} - 1 \right\rangle_r,
-    \label{eq:stagoh}
-\end{equation}
-where $D_i^{(r)}$ is the realized duration of client $i$ in round $r$ and $\langle \cdot \rangle_r$ denotes the mean over rounds. A StragOH of 0 means all clients finish simultaneously; a StragOH of 1 means the slowest client doubles the expected round time. \textbf{Never Selected ($N_{\text{excl}}$)} counts clients that were never selected by $R^*$, providing an interpretable complement to JFI that indicates whether exclusion is structural or incidental. \textbf{$\Delta$JFI} $= \text{JFI}_{R_{\max}} - \text{JFI}_{R^*}$ measures the post-convergence fairness recovery, capturing how much a strategy's mechanism improves participation equity after the model has converged. A large $\Delta$JFI indicates a mechanism that needs rounds beyond convergence to complete its corrective work.
+In addition to the four primary metrics, the following secondary metrics are reported. 
+
+\textbf{Mean Round Duration (MRD)} is the mean of the per-round mean client (cohort) duration up to $R^*$ (defined below). MRD captures cohort speed: a lower MRD means the strategy selects faster clients on average. The wall-clock time of a round is MRD inflated by the straggler overhead, so MRD and StragOH together determine per-round wall-clock cost.
+
+\textbf{Straggler Overhead (StragOH)} measures how much each round is inflated by its slowest client:
+\[
+    \text{StragOH} = \left\langle \frac{\max_i D_i^{(r)}}{\text{mean}_i D_i^{(r)}} - 1 \right\rangle_r
+\]
+where $D_i^{(r)}$ is the realised duration of selected client $i$ in round $r$, and $\langle \cdot \rangle_r$ denotes the mean over rounds. In synchronous FL, the round wall-clock equals the maximum duration, so the straggler forces all other clients to wait $\max - \text{mean}$ seconds beyond the average completion time. StragOH normalizes this idle fraction by mean duration: StragOH~$= 0$ means all clients finish simultaneously; StragOH~$= 1$ means the slowest client doubles the expected round time.
+
+\textbf{Never Selected ($N_{\text{excl}}$)} is the count of clients never selected by round $R^*$. This gives an interpretable complement to JFI, showing how many clients the strategy structurally excludes.
+
+\textbf{$\Delta$JFI} $= \text{JFI}_{R_{\max}} - \text{JFI}_{R^*}$ measures the post-convergence fairness recovery --- how much a strategy's fairness mechanism improves participation equity between the practical stopping point and the end of the training budget. A large $\Delta$JFI indicates a mechanism that needs rounds beyond convergence to complete its corrective work.
