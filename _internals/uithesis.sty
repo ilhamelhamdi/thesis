@@ -161,6 +161,8 @@
 \usepackage{glossaries}
 \usepackage[automake]{glossaries-extra}
 
+% Todo
+\usepackage[disable]{todonotes}
 
 %-----------------------------------------------------------------------------%
 % Konfigurasi
@@ -396,8 +398,8 @@
 \renewcommand{\tablename}{\bo{Tabel}}
 \renewcommand{\lstlistingname}{\bo{Kode}}
 
-\newcommand{\bab}{Bab}
-\newcommand{\sect}{Subbab}
+\newcommand{\bab}{Chapter}
+\newcommand{\sect}{Section}
 \newcommand{\pic}{Gambar}
 \newcommand{\tab}{Tabel}
 \newcommand{\equ}{Persamaan}
@@ -440,28 +442,28 @@
 \newcommand{\code}[1]{\texttt{#1}}
 
 % Buat catatan kecil. Catatan akan ditampilkan dalam tabel.
-\newcommand{\todo}[1]{
-	\begin{tabular}{| p{\textwidth - 16 pt} |}
-		\rowcolor[rgb]{.9,.6,.6}
-		\bo{@todo} \\
-		\rowcolor[gray]{1.}
-		 #1 \\
-		 \\
-		\hline
-	\end{tabular}
-	}
+% \newcommand{\todo}[1]{
+% 	\begin{tabular}{| p{\textwidth - 16 pt} |}
+% 		\rowcolor[rgb]{.9,.6,.6}
+% 		\bo{@todo} \\
+% 		\rowcolor[gray]{1.}
+% 		 #1 \\
+% 		 \\
+% 		\hline
+% 	\end{tabular}
+% 	}
 
 % Buat catatan untuk menambahkan referensi.
-\newcommand{\todoCite}{
-	\begin{tabular}{| l |}
-		\rowcolor[rgb]{.6,.9,.6}
-		\bo{@todo} \\
-		\rowcolor[gray]{1.}
-		 Referensi \\
-		 \\
-		\hline
-	\end{tabular}
-	}
+% \newcommand{\todoCite}{
+% 	\begin{tabular}{| l |}
+% 		\rowcolor[rgb]{.6,.9,.6}
+% 		\bo{@todo} \\
+% 		\rowcolor[gray]{1.}
+% 		 Referensi \\
+% 		 \\
+% 		\hline
+% 	\end{tabular}
+% 	}
 
 % Tambahkan berkas PDF ke dalam laporan dan gunakan style laporan
 % terhadap berkas ini.
