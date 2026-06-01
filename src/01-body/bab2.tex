@@ -120,6 +120,9 @@ where $T_{\text{cs}}$ is client selection time, $T^d_{\mathbb{S}}$ is distributi
 
 \textbf{Mechanisms under evaluation:} (M1) FedCS's hard deadline exclusion eliminates straggler impact. Any client that cannot complete within $T_{\text{round}}$ is excluded, so the round is bounded by construction. (M2) Maximizing $|\mathbb{S}|$ under a time budget maximizes data coverage, which the authors argue leads to better model quality than selecting fewer clients. The tradeoff is that data quality is ignored entirely, while slow clients may be systematically excluded across all rounds with no correction mechanism.
 
+Because this study fixes $K$ to hold the per-round communication budget constant (Section~\ref{sec:fl_protocol}), claim M2 (count maximisation improves data coverage) is disabled by construction and is out of scope for this benchmark. We evaluate only M1, the deadline-based straggler exclusion, which the fixed-$K$ adaptation preserves.
+
+
 \subsubsection{TiFL}
 
 \textbf{TiFL} \citep{TiFL} takes a tier-based approach. It first profiles all clients by their training latency and groups them into $m$ tiers. In each round, the scheduler selects exactly one tier and then randomly samples $K$ clients from that tier. By keeping selected clients in each round homogeneous in speed, TiFL avoids within-round straggler waits without requiring per-round resource estimation.

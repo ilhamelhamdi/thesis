@@ -125,13 +125,13 @@ where $|W_{\text{adapter}}|$ is the adapter payload in kilobytes, $\beta_i$ is t
 
 For each round, two duration values are distinguished. The \emph{estimated duration} is computed deterministically from the client's profile using the formulas above and represents the server's prediction of how long a client will take. Selection strategies that require resource-aware (FedCS and TiFL) use this estimate for scheduling decisions, consistent with how a real server would rely on historical profiling data.
 
-The \emph{realised duration} is the duration actually observed when the client completes its round. To model the non-determinism inherent of real FL deployments --- thermal throttling, foreground contention, transient network congestion --- we apply independent log-normal multiplicative noise to the compute and communication components:
+The \emph{realised duration} is the duration actually observed when the client completes its round. To model the non-determinism inherent in real FL deployments --- thermal throttling, foreground contention, transient network congestion --- we apply independent log-normal multiplicative noise to the compute and communication components:
 \[
     \tilde{t}^{\text{compute}}_i = t^{\text{compute}}_i \cdot \epsilon^c_i,\
     \qquad\quad
-    \tilde{t}^{\text{comm}}_i = t^{\text{comm}}_i \cdot \epsilon^n_i
+    \tilde{t}^{\text{comm}}_i = t^{\text{comm}}_i \cdot \epsilon^n_i .
 \]
-where $\epsilon^c_i, \epsilon^n_i \sim \text{LogNormal}(-\tfrac{\sigma^2}{2}, \sigma^2)$, parametrised so that $\mathbb{E}[\epsilon] = 1$. This ensures the noise adds unpredictability without changing the average speed of any client, keeping the device profiles as the true ground truth.
+The multipliers are parametrised by coefficient of variation, $\mathrm{CV}_{\text{compute}} = 0.10$ and $\mathrm{CV}_{\text{comm}} = 0.25$ (the corresponding log-normal $\sigma = \sqrt{\ln(1+\mathrm{CV}^2)}$ and $\mu = -\sigma^2/2$, so the multiplier mean is approximately one). Lower clip floors of 0.7 (compute) and 0.5 (communication) prevent degenerate fast draws; the floors introduce a negligible upward bias on the mean.  The noise adds unpredictability without changing the average client speed, keeping the device profiles as the ground truth.
 
 The distinction between estimated and realised duration is methodologically important because it separates two different profiling schemes. FedCS and TiFL rely on \emph{offline, one-time profiling}, where the resource estimates collected before training begins are the only basis for scheduling decisions throughout all training rounds. Oort, by contrast, uses \emph{online profiling}. It updates each client's system utility from the realised duration observed in the round the client last participated. By introducing log-normal jitter around the estimated duration, we model the natural non-determinism of real deployments and test how each strategy holds up when realised durations deviate from historical estimates. Strategies that commit to a one-time profile are more exposed to this jitter than strategies that continuously re-estimate.
 
@@ -149,10 +149,10 @@ This section documents the implementation of each client selection strategy. For
 
 Random selection is the control baseline. At each round, $K = 30$ clients are drawn uniformly at random without replacement from the pool of $N = 300$ available clients. No device profiling, performance signal, or participation history is used. No modification from the standard definition is required.
 
-\subsection{FedCS}
+\subsection{FedCS (fixed-$K$)}
 \label{sec:fedcs_impl}
 
-FedCS \citep{FedCS} selects clients by estimated completion time, accepting as many clients as possible within a round deadline $T_{\text{round}}$. In its original formulation, $K$ is a variable that the selection procedure maximizes subject to the deadline constraint.
+FedCS \citep{FedCS} selects clients by estimated completion time, accepting as many clients as possible within a round deadline $T_{\text{round}}$. Because we fix $K$ (below), we refer to our adapted variant as FedCS (fixed-$K$); this is the variant labelled ``FedCS'' in all result tables. In its original formulation, $K$ is a variable that the selection procedure maximizes subject to the deadline constraint.
 
 \textbf{Adaptation: fixed-$K$ cap.} This research fixes $K = 30$ across all strategies to hold the per-round communication budget constant, as described in Section~\ref{sec:fl_protocol}. Under this constraint, FedCS selects the $K$ fastest clients within the deadline. The fastest-first selection heuristic is still preserved, while only the count maximization objective is removed. 
 
@@ -174,10 +174,11 @@ The deadline $T_{\text{round}}$ is set to 750 seconds, which corresponds approxi
 
 TiFL \citep{TiFL} partitions clients into $m$ tiers by response latency, selects one tier per round, and draws $K$ clients uniformly from that tier. The tier selection probability is adjusted periodically based on per-tier model performance, shifting probability mass toward tiers where the model is performing worse.
 
-\textbf{Adaptation: loss-based tier signal.} The original TiFL uses per-tier accuracy computed on tier-specific validation data to identify underperforming tiers. MNLI provides only a single global validation set. Creating a separate Dirichlet partition for per-tier validation would produce subsets that are statistically independent of the training partitions, since both are drawn independently from the global label distribution. These subsets would not reflect each tier's actual data distribution and would not produce a meaningful performance signal for tier rebalancing. Per-tier average training loss is used instead as the performance indicator, computed on each client's local data and averaged per tier. The direction of the mapping is inverted to maintain consistency with the original mechanism: higher loss implies higher selection probability, which mirrors the original lower accuracy implies higher probability direction. This substitution is the only available option given the evaluation setup.
+\textbf{Adaptation: loss-based tier signal.} The original TiFL uses per-tier accuracy computed on tier-specific validation data to identify underperforming tiers. MNLI provides only a single global validation set. Creating a separate Dirichlet partition for per-tier validation would produce subsets that are statistically independent of the training partitions, since both are drawn independently from the global label distribution. These subsets would not reflect each tier's actual data distribution and would not produce a meaningful performance signal for tier rebalancing. Per-tier average training loss is used instead as the performance indicator, computed on each client's local data and averaged per tier. The direction of the mapping is inverted to maintain consistency with the original mechanism: higher loss implies higher selection probability, which mirrors the original lower accuracy implies higher probability direction. This substitution is the only available option given the evaluation setup. 
 
-% TODO: should recheck this on the my u-flora codebase repo
-% \textbf{Adaptation: simultaneous tier snapshot.} The tier probability update function samples all tiers' performance in a single snapshot at each update interval rather than updating only the most recently selected tier. Without this, the performance entry for tiers not selected recently becomes stale, causing the adaptive rebalancing to make decisions based on outdated information.
+% The conclusion drawn about TiFL's adaptive rebalancing in Chapter~\ref{bab:5} --- that it does not complete within the convergence horizon --- does not depend on this substitution. The limiting factor is the number of update cycles available ($\approx 11$ by $R^*$ versus $\approx 20$ needed), which is set by the update interval $I$ and the horizon length, not by whether the tier signal is accuracy or training loss. The loss proxy could only affect \emph{which} tiers are favoured within a cycle, not how many cycles fit inside $R^*$.
+
+% TODO: the above defensive statement about loss based tier signal, should be more appropriate in later section about result and analysis discussion
 
 Algorithm~\ref{alg:tifl} shows the adapted TiFL selection and update procedure.
 

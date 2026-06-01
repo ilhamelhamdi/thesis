@@ -41,7 +41,7 @@ The first stage is problem identification, where the research gap, research ques
 
 All experiments follow the synchronous FedAvg protocol \citep{FedAvg}. A central server coordinates training across $N = 300$ heterogeneous clients. At each round $t$, the server selects $K = 10\%N = 30$ clients according to the strategy under evaluation, distributes the current global model to the selected clients, and collects their local updates. The global model is then updated by weighted averaging proportional to each client's local sample count. Training runs for $R = 100$ communication rounds.
 
-Each client performs $E = 1$ local epoch per round with batch size 32, following standard cross-device FL practice \citep{FedAvg}. The local optimizer is AdamW with a warmup and cosine decay schedule, using a peak learning rate of $3 \times 10^{-5}$. FedProx \citep{FedProx} is used as the aggregation framework with proximal coefficient $\mu = 0$. When $E = 1$, the proximal term does not modify the local objective, making this configuration equivalent to FedAvg \citep{FedProx}. A preliminary centralized training run is conducted to establish the upper-bound accuracy for the task, which is used as a reference for interpreting federated results.
+Each client performs $E = 1$ local epoch per round with batch size 32, following standard cross-device FL practice \citep{FedAvg}. The local optimizer is AdamW with a warmup and cosine decay schedule, using a peak learning rate of $3 \times 10^{-5}$. FedProx \citep{FedProx} is used as the aggregation framework with proximal coefficient $\mu = 0$. When $E = 1$, the proximal term does not modify the local objective, making this configuration equivalent to FedAvg \citep{FedProx}. A preliminary centralized training run is conducted to establish the upper-bound accuracy for the task, which is used as a reference for interpreting federated results. The target accuracy for RTA and TTA is set to 0.80, approximately 91\% of the 0.88 centralised upper bound. Defining the time-to-accuracy target relative to a centralised ceiling follows prior client-selection work \citep{Oort, PyramidFL}. The specific value is chosen so the target is attainable by the non-adaptive baseline (Random) within the round budget under every heterogeneity condition; a higher target leaves several strategy-condition cells with undefined RTA/TTA and reduces the number of valid pairwise comparisons. 0.80 therefore maximises comparability while remaining a high, non-trivial accuracy.
 
 The value $K = 30$ is held fixed across all four strategies to maintain an equal per-round communication budget. The native formulation of FedCS treats $K$ as a variable that is maximized subject to a deadline constraint, but this research fixes $K$ so that differences between strategies can be attributed to which clients are selected rather than how many. Under this constraint, FedCS selects the $K$ fastest clients that satisfy the deadline condition, preserving its fastest-first selection heuristic.
 
@@ -88,7 +88,26 @@ Three independent random seeds (42, 123, and 456) are used for the two non-IID c
 \label{sec:stopping_point_on_convergence}
 %-----------------------------------------------------------------------------%
 
-Results are reported at two checkpoints: the full training budget $R_{\max} = 100$, and a practical convergence point $R^*$. The convergence point $R^*$ is defined per run through a patience-based early stopping criterion on the global validation accuracy. After a minimum warmup of $R_{\min} = 20$ rounds, $R^*$ is the first round at which accuracy has not improved by more than $\delta = 0.001$ for $P = 10$ consecutive rounds. This represents the point at which a practitioner monitoring training would consider the model converged.
+This study uses three distinct temporal reference points, which should not be conflated. \textbf{Round-to-Accuracy (RTA)} is the round at which a strategy \emph{first} reaches the target accuracy; it measures learning speed and is a factor in TTA. \textbf{The practical convergence point $R^*$} is the round at which validation accuracy plateaus, detected by patience-based early stopping; it is the round a practitioner would stop at, and the checkpoint at which participation and fairness metrics are read. \textbf{The full budget $R_{\max} = 100$} is the maximum training length, at which post-convergence mechanism effects are read. In our runs RTA $\approx 25$--$36$ and $R^* \approx 57$; the gap reflects that the model keeps improving slightly after first reaching the target. Throughout this thesis, ``compressed convergence horizon'' refers to the $R^*$ horizon, not to RTA.
+
+Results are reported at two checkpoints: the full training budget $R_{\max} = 100$, and a practical convergence point $R^*$. The convergence point $R^*$ is defined per run through a patience-based early stopping criterion on the global validation accuracy. After a minimum warmup of $R_{\min} = 20$ rounds, $R^*$ is the first round at which accuracy has not improved by more than $\delta = 0.005$ for $P = 10$ consecutive rounds. This represents the point at which a practitioner monitoring training would consider the model converged.
+
+\begin{table}[h]
+\centering
+\caption{Reference point at which each metric is read.}
+\label{tab:metric_checkpoints}
+\begin{tabular}{ll}
+\toprule
+Metric & Reference point \\
+\midrule
+RTA, TTA          & round the target accuracy is first reached \\
+BestAcc           & maximum over all rounds \\
+MRD, StragOH      & averaged over rounds up to $R^*$ \\
+JFI, Never Selected & read at both $R^*$ and $R_{\max}$ \\
+$\Delta$JFI       & $\text{JFI}_{R_{\max}} - \text{JFI}_{R^*}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 Reporting two checkpoints is necessary because some mechanisms in the strategies under evaluation are designed to produce their main effect over an extended training horizon. TiFL's tier rebalancing shifts selection probabilities only after the tier performance signal has stabilized over multiple rounds. Oort's exploration schedule allocates more exploration slots in early rounds and reduces them gradually over time. Measuring only at $R^*$ would miss any post-convergence effect that falls outside the convergence window, while measuring only at $R_{\max}$ would conflate mechanism behavior with continued training after the model has already plateaued. Reporting at both checkpoints allows Chapter~\ref{bab:5} to separate the practitioner-facing outcome from the full picture of what each mechanism achieves over the complete training budget. This dual-checkpoint approach follows the evaluation convention used in prior fairness-aware FL work \citep{FairFedCS}.
 
@@ -126,7 +145,7 @@ In addition to the four primary metrics, the following secondary metrics are rep
 \[
     \text{StragOH} = \left\langle \frac{\max_i D_i^{(r)}}{\text{mean}_i D_i^{(r)}} - 1 \right\rangle_r
 \]
-where $D_i^{(r)}$ is the realised duration of selected client $i$ in round $r$, and $\langle \cdot \rangle_r$ denotes the mean over rounds. In synchronous FL, the round wall-clock equals the maximum duration, so the straggler forces all other clients to wait $\max - \text{mean}$ seconds beyond the average completion time. StragOH normalizes this idle fraction by mean duration: StragOH~$= 0$ means all clients finish simultaneously; StragOH~$= 1$ means the slowest client doubles the expected round time.
+where $D_i^{(r)}$ is the realised duration of selected client $i$ in round $r$, and $\langle \cdot \rangle_r$ denotes the mean over rounds. In synchronous FL, the round wall-clock equals the maximum duration, so the straggler forces all other clients to wait $\max - \text{mean}$ seconds beyond the average completion time. StragOH normalizes this idle fraction by mean duration: StragOH~$= 0$ means all clients finish simultaneously; StragOH~$= 1$ means the slowest client doubles the expected round time. Because the execution-time jitter is i.i.d.\ with identical parameters across all strategies and all clients, and the cohort size $K$ is fixed for every strategy, the jitter contributes the same expected within-cohort spread to every strategy. Any \emph{difference} in StragOH between strategies is therefore attributable to cohort composition --- which clients the selection policy co-selects --- and not to the jitter, which acts as a common, policy-independent floor.
 
 \textbf{Never Selected ($N_{\text{excl}}$)} is the count of clients never selected by round $R^*$. This gives an interpretable complement to JFI, showing how many clients the strategy structurally excludes.
 
