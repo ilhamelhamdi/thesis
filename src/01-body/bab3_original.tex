@@ -1,0 +1,174 @@
+%-----------------------------------------------------------------------------%
+\chapter{\babTiga}
+\label{bab:3}
+%-----------------------------------------------------------------------------%
+
+This chapter describes the methodology used in this research. The research design, workflow, federated learning protocol, benchmark design, experimental scenarios, convergence criterion, and evaluation metrics are each explained in turn.
+
+
+%-----------------------------------------------------------------------------%
+\section{Research Design}
+\label{sec:research_design}
+%-----------------------------------------------------------------------------%
+
+This research uses a quasi-experimental design. The independent variable is the client selection strategy, which takes one of four conditions: Random, FedCS, TiFL, and Oort. The dependent variables are the metrics defined in Section~\ref{sec:eval_metrics}, measured under a controlled set of conditions. All variables that could confound the comparison are held constant across strategy conditions, including the base model, dataset, data partitioning method, number of clients, number of training rounds, hardware, and random seeds.
+
+The design is categorized as quasi-experimental rather than fully experimental because the strategy condition cannot be randomly assigned to a single training session. Each strategy is evaluated in a separate simulation run with an identical configuration. To reduce run-to-run variability, each non-IID condition is replicated across three independent random seeds, and results are reported as means with standard deviations over those seeds.
+
+
+%-----------------------------------------------------------------------------%
+\section{Research Workflow}
+\label{sec:research_workflow}
+%-----------------------------------------------------------------------------%
+
+The research is carried out across five sequential stages, as illustrated in Figure~\ref{fig:research_workflow}.
+
+% \begin{figure}[h]
+%     \centering
+%     % TODO: Insert research workflow diagram (see reference diagram)
+%     \vspace{6cm} % placeholder height
+%     \caption{Research workflow.}
+%     \label{fig:research_workflow}
+% \end{figure}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=0.7cm,
+  stage/.style={draw, rounded corners, minimum width=9cm, minimum height=0.9cm, align=center, font=\footnotesize},
+]
+  \node[stage] (s1) {1.~Problem identification (research gap, questions, scope)};
+  \node[stage, below=of s1] (s2) {2.~Literature review (FL, LoRA, client selection strategies)};
+  \node[stage, below=of s2] (s3) {3.~Simulation design and implementation (framework, LoRA, heterogeneity, strategies)};
+  \node[stage, below=of s3] (s4) {4.~Experimentation (runs across strategy and heterogeneity configurations)};
+  \node[stage, below=of s4] (s5) {5.~Analysis and conclusion (answering the research questions)};
+  \draw[->] (s1) -- (s2);
+  \draw[->] (s2) -- (s3);
+  \draw[->] (s3) -- (s4);
+  \draw[->] (s4) -- (s5);
+\end{tikzpicture}
+\caption{Research workflow.}
+\label{fig:research_workflow}
+\end{figure}
+
+The first stage is problem identification, where the research gap, research questions, and scope are established based on the open question of how existing client selection strategies behave under Federated LoRA. The second stage is the literature review, covering the relevant theory and prior work on federated learning, parameter-efficient fine-tuning with LoRA, and client selection strategies. The third stage is simulation design and implementation, which includes selecting the FL framework, integrating LoRA into the federated training setup, modeling system and data heterogeneity, and implementing the four strategies. The fourth stage is experimentation, where the simulation is executed across all strategy and heterogeneity configurations and metrics are collected via Weights and Biases. The fifth stage is analysis and conclusion, where the collected results are examined to answer the two research questions stated in Chapter~\ref{bab:1}.
+
+
+%-----------------------------------------------------------------------------%
+\section{Federated Learning Protocol}
+\label{sec:fl_protocol}
+%-----------------------------------------------------------------------------%
+
+All experiments follow the synchronous FedAvg protocol \citep{FedAvg}. A central server coordinates training across $N = 300$ heterogeneous clients. At each round $t$, the server selects $K = 10\%N = 30$ clients according to the strategy under evaluation, distributes the current global model to the selected clients, and collects their local updates. The global model is then updated by weighted averaging proportional to each client's local sample count. Training runs for $R = 100$ communication rounds.
+
+Each client performs $E = 1$ local epoch per round with batch size 32, following standard cross-device FL practice \citep{FedAvg}. The local optimizer is AdamW with a warmup and cosine decay schedule, using a peak learning rate of $3 \times 10^{-5}$. FedProx \citep{FedProx} is used as the aggregation framework with proximal coefficient $\mu = 0$. When $E = 1$, the proximal term does not modify the local objective, making this configuration equivalent to FedAvg \citep{FedProx}. A preliminary centralized training run is conducted to establish the upper-bound accuracy for the task, which is used as a reference for interpreting federated results. The target accuracy for RTA and TTA is set to 0.80, approximately 91\% of the 0.88 centralised upper bound. Defining the time-to-accuracy target relative to a centralised ceiling follows prior client-selection work \citep{Oort, PyramidFL}. The specific value is chosen so the target is attainable by the non-adaptive baseline (Random) within the round budget under every heterogeneity condition; a higher target leaves several strategy-condition cells with undefined RTA/TTA and reduces the number of valid pairwise comparisons. 0.80 therefore maximises comparability while remaining a high, non-trivial accuracy.
+
+The value $K = 30$ is held fixed across all four strategies to maintain an equal per-round communication budget. The native formulation of FedCS treats $K$ as a variable that is maximized subject to a deadline constraint, but this research fixes $K$ so that differences between strategies can be attributed to which clients are selected rather than how many. Under this constraint, FedCS selects the $K$ fastest clients that satisfy the deadline condition, preserving its fastest-first selection heuristic.
+
+
+%-----------------------------------------------------------------------------%
+\section{Benchmark Design}
+\label{sec:benchmark_design}
+%-----------------------------------------------------------------------------%
+
+Four client selection strategies are evaluated: Random, FedCS, TiFL, and Oort. Random selection serves as the control baseline and applies uniform sampling without replacement at each round, using no device profiling or client history. FedCS \citep{FedCS}, TiFL \citep{TiFL}, and Oort \citep{Oort} represent the three canonical heuristic-based paradigms in the client selection literature, following the taxonomy from FedRank \citep{FedRank2024}: resource-based selection, tiering-based selection, and utility-based selection, respectively. Learning-based approaches such as FedRank \citep{FedRank2024} are outside the scope of this benchmark because their selection policies are jointly trained with the FL task, which makes it difficult to isolate the effect of the selection mechanism from the learning dynamics. The characterization goal of RQ1 requires strategies with fixed, interpretable mechanisms.
+
+RQ2 asks which mechanisms of each strategy transfer to the Federated LoRA setting. The specific mechanisms under examination are identified here. For FedCS, the mechanism being evaluated is the hard deadline that structurally excludes slow clients from selection throughout training. For TiFL, two mechanisms are evaluated: the tier-homogeneity mechanism that groups clients by response latency to control per-round duration, and the adaptive tier rebalancing mechanism that gradually shifts selection probability toward tiers with poorer model performance. For Oort, two mechanisms are evaluated: the statistical utility exploitation that biases selection toward clients with high local training loss to improve gradient informativeness per round, and the temporal uncertainty correction that periodically forces selection of underrepresented clients to counteract the exploitation bias. Full descriptions of each strategy and its original formulation are provided in Chapter~\ref{bab:2}.
+
+
+%-----------------------------------------------------------------------------%
+\section{Experimental Scenarios}
+\label{sec:experimental_scenarios}
+%-----------------------------------------------------------------------------%
+
+All experiments use the MNLI classification task with $N = 300$ clients, $K = 30$ selected per round, and $R = 100$ training rounds. Three statistical heterogeneity conditions are evaluated, as summarized in Table~\ref{tab:experiment_config}.
+
+\begin{table}[h]
+\centering
+\caption{Experimental configurations and heterogeneity conditions.}
+\label{tab:experiment_config}
+\begin{tabular}{lcccc}
+\toprule
+Condition & $\alpha$ & Seeds & Heterogeneity level & Primary use \\
+\midrule
+High non-IID  & 0.5      & 3     & Strong label concentration & Cross-heterogeneity analysis \\
+Moderate non-IID & 2.0   & 3     & Moderate label skew        & Main strategy comparison     \\
+IID           & $\infty$ & 1     & Uniform distribution       & Control baseline             \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The $\alpha = 2$ condition serves as the primary benchmark for per-strategy comparison. The $\alpha = 0.5$ and IID conditions test how strategy behavior changes across the range of statistical heterogeneity. A mechanism that performs well under moderate non-IID but breaks under strong non-IID is less reliable than one that holds across both conditions, even if both reach the same accuracy at $\alpha = 2$. The three conditions span the practical range from uniformly distributed data to strongly concentrated label distributions, so any data-dependent sensitivity in a strategy's mechanism should be visible in the trend across conditions.
+
+Three independent random seeds (42, 123, and 456) are used for the two non-IID conditions. A single seed is used for the IID condition because preliminary runs confirmed minimal variance under uniform data distribution. The seeds govern data partitioning, device profile assignment, and strategy initialization, ensuring that differences between seeds reflect genuine run-to-run variability rather than systematic configuration effects.
+
+
+%-----------------------------------------------------------------------------%
+\section{Convergence Criterion and Evaluation Checkpoints}
+\label{sec:stopping_point_on_convergence}
+%-----------------------------------------------------------------------------%
+
+This study uses three temporal reference points, which should not be conflated. \textbf{Round-to-Accuracy (RTA)} is the round at which a strategy first reaches the target accuracy; it measures learning speed. \textbf{The practical convergence point $R^*$} is the round at which validation accuracy plateaus, detected by patience-based early stopping; it is where participation and fairness metrics are read. \textbf{The full budget $R_{\max} = 100$} is the maximum training length. In our runs RTA $\approx 25$--$36$ and $R^* \approx 57$. Throughout this thesis, ``compressed convergence horizon'' refers to the $R^*$ horizon, not to RTA.
+
+% TODO: above paragraph, we have RTA approximation and R^* approximation. Should we state them here as it really needs the experimental result? 
+
+Results are reported at two checkpoints: the full training budget $R_{\max} = 100$, and a practical convergence point $R^*$. The convergence point $R^*$ is defined per run through a patience-based early stopping criterion on the global validation accuracy. After a minimum warmup of $R_{\min} = 20$ rounds, $R^*$ is the first round at which accuracy has not improved by more than $\delta = 0.005$ for $P = 10$ consecutive rounds. This represents the point at which a practitioner monitoring training would consider the model converged.
+
+\begin{table}[h]
+\centering
+\caption{Reference point at which each metric is read.}
+\label{tab:metric_checkpoints}
+\begin{tabular}{ll}
+\toprule
+Metric & Reference point \\
+\midrule
+RTA, TTA          & round the target accuracy is first reached \\
+BestAcc           & maximum over all rounds \\
+MRD, StragOH      & averaged over rounds up to $R^*$ \\
+JFI, Never Selected & read at both $R^*$ and $R_{\max}$ \\
+$\Delta$JFI       & $\text{JFI}_{R_{\max}} - \text{JFI}_{R^*}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Reporting two checkpoints is necessary because some mechanisms in the strategies under evaluation are designed to produce their main effect over an extended training horizon. TiFL's tier rebalancing shifts selection probabilities only after the tier performance signal has stabilized over multiple rounds. Oort's exploration schedule allocates more exploration slots in early rounds and reduces them gradually over time. Measuring only at $R^*$ would miss any post-convergence effect that falls outside the convergence window, while measuring only at $R_{\max}$ would conflate mechanism behavior with continued training after the model has already plateaued. Reporting at both checkpoints allows Chapter~\ref{bab:5} to separate the practitioner-facing outcome from the full picture of what each mechanism achieves over the complete training budget. This dual-checkpoint approach follows the evaluation convention used in prior fairness-aware FL work \citep{FairFedCS}.
+
+
+%-----------------------------------------------------------------------------%
+\section{Evaluation Metrics}
+\label{sec:eval_metrics}
+%-----------------------------------------------------------------------------%
+
+Four primary metrics are used to compare strategies across the evaluation dimensions stated in the research questions.
+
+\textbf{Round-to-Accuracy (RTA)} is the number of communication rounds required to first reach a target accuracy of 0.80. RTA isolates the quality of the selection policy from hardware effects. A lower RTA means the strategy selects clients whose data produces more informative gradient updates per round, independent of how long those rounds take in wall-clock time.
+
+\textbf{Wall-clock Time-to-Accuracy (TTA)} is the cumulative simulated wall-clock time from the start of training until the target accuracy is first reached. In synchronous FL, the duration of each round is determined by the slowest client in the selected cohort. Summing this cost over the rounds to reach the target gives the approximate decomposition
+\begin{equation}
+    \text{TTA} \approx \text{RTA} \times \text{MRD} \times (1 + \text{StragOH}),
+    \label{eq:tta_decomp}
+\end{equation}
+where MRD and StragOH are defined below. This decomposition makes it possible to attribute differences in TTA to round count, cohort speed, or within-round straggler spread separately.
+
+\textbf{Best Accuracy (BestAcc)} is the highest global validation accuracy reached at any round during training. This measures the model quality ceiling each strategy can achieve, independent of when training terminates.
+
+\textbf{Participation Fairness (JFI)} is Jain's Fairness Index computed over cumulative per-client selection counts:
+\begin{equation}
+    \text{JFI} = \frac{\left(\sum_{i=1}^{N} x_i\right)^2}{N \cdot \sum_{i=1}^{N} x_i^2},
+    \label{eq:jfi}
+\end{equation}
+where $x_i$ is the number of rounds client $i$ was selected. JFI $= 1$ indicates perfectly uniform participation. A value below 1 reflects concentration of selection among a subset of clients.
+
+In addition to the four primary metrics, the following secondary metrics are reported. 
+
+\textbf{Mean Round Duration (MRD)} is the mean of the per-round mean client (cohort) duration up to $R^*$ (defined below). MRD captures cohort speed: a lower MRD means the strategy selects faster clients on average. The wall-clock time of a round is MRD inflated by the straggler overhead, so MRD and StragOH together determine per-round wall-clock cost.
+
+\textbf{Straggler Overhead (StragOH)} measures how much each round is inflated by its slowest client:
+\[
+    \text{StragOH} = \left\langle \frac{\max_i D_i^{(r)}}{\text{mean}_i D_i^{(r)}} - 1 \right\rangle_r
+\]
+where $D_i^{(r)}$ is the realised duration of selected client $i$ in round $r$, and $\langle \cdot \rangle_r$ denotes the mean over rounds. In synchronous FL, the round wall-clock equals the maximum duration, so the straggler forces all other clients to wait $\max - \text{mean}$ seconds beyond the average completion time. StragOH normalizes this idle fraction by mean duration: StragOH~$= 0$ means all clients finish simultaneously; StragOH~$= 1$ means the slowest client doubles the expected round time. Because the execution-time jitter is i.i.d.\ with identical parameters across all strategies and all clients, and the cohort size $K$ is fixed for every strategy, the jitter contributes the same expected within-cohort spread to every strategy. Any \emph{difference} in StragOH between strategies is therefore attributable to cohort composition --- which clients the selection policy co-selects --- and not to the jitter, which acts as a common, policy-independent floor.
+
+\textbf{Never Selected ($N_{\text{excl}}$)} is the count of clients never selected by round $R^*$. This gives an interpretable complement to JFI, showing how many clients the strategy structurally excludes.
+
+\textbf{$\Delta$JFI} $= \text{JFI}_{R_{\max}} - \text{JFI}_{R^*}$ measures the post-convergence fairness recovery --- how much a strategy's fairness mechanism improves participation equity between the practical stopping point and the end of the training budget. A large $\Delta$JFI indicates a mechanism that needs rounds beyond convergence to complete its corrective work.
