@@ -1,15 +1,12 @@
-\begin{table}[h]
-\centering
-\caption{Participation fairness on MNLI ($\alpha{=}2$, 3 seeds). JFI = Jain's Fairness Index over cumulative participation counts. $\Delta$JFI = JFI@$R_{\max}-$JFI@$R^*$. Never Sel.\ = clients never selected by $R^*$. Best per column in \textbf{bold}.}
-\label{tab:mnli_fairness}
 \begin{tabular}{lcccc}
 \toprule
 Strategy & JFI@$R^*$ & JFI@$R_{\max}$ & $\Delta$JFI & Never Sel. \\
 \midrule
-Random & \textbf{$0.856 \pm 0.008$} & $0.912 \pm 0.003$ & $+0.057 \pm 0.006$ & $1 \pm 1$ \\
-FedCS (fixed-$K$) & $0.212 \pm 0.002$ & $0.214 \pm 0.002$ & $+0.002 \pm 0.001$ & $219 \pm 1$ \\
-TiFL & $0.753 \pm 0.031$ & \textbf{$0.954 \pm 0.005$} & $+0.200 \pm 0.030$ & $14 \pm 9$ \\
-Oort & $0.833 \pm 0.014$ & $0.859 \pm 0.015$ & $+0.026 \pm 0.007$ & \textbf{$0$} \\
+Random & $0.856 \pm 0.008$ & $0.912 \pm 0.003$ & $+0.057 \pm 0.006$ & $1 \pm 1$ \\
+FedCS & $0.212 \pm 0.002$ (-0.643) & $0.214 \pm 0.002$ (-0.698) & $+0.002 \pm 0.001$ & $219 \pm 1$ (+218) \\
+TiFL & $0.753 \pm 0.031$ (-0.102) & $0.954 \pm 0.005$ (+0.041) & $+0.200 \pm 0.030$ & $14 \pm 9$ (+13) \\
+Oort & $0.833 \pm 0.014$ (-0.022) & $0.859 \pm 0.015$ (-0.053) & $+0.026 \pm 0.007$ & $0$ (-1) \\
 \bottomrule
 \end{tabular}
-\end{table}
+\caption{Participation fairness on MNLI ($\alpha{=}2$, 3 seeds). Parentheses give the absolute difference from Random.}
+\label{tab:mnli_fairness}
