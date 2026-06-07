@@ -225,13 +225,24 @@ The cross-heterogeneity comparison in Figure~\ref{fig:jfi_cross} is coherent wit
 \label{sec:rq1_summary}
 % ----------------------------------------------------------------
 
-Table~\ref{tab:mnli_cross_alpha} consolidates the headline metrics across the three conditions. No single strategy is best on all four dimensions at once. FedCS leads on wall-clock efficiency and mean round duration but is the worst on fairness, and on accuracy under non-IID. TiFL leads on straggler overhead and recovers the best fairness, but only after convergence, and its wall-clock time is variable across seeds. Oort is faster than Random in wall-clock time by keeping the per-round cost and the straggler overhead below Random, but it needs more rounds to reach target accuracy. Oort has also second-lowest fairness and reaches a slightly lower accuracy. Random, the non-adaptive baseline, is the most round-efficient and has highest accuracy in every non-IID condition, and is also competitive on fairness. The dimensions are in tension and a gain on one is paid for on another.
+Tables~\ref{tab:mnli_cross_alpha_eff} and~\ref{tab:mnli_cross_alpha_fair} consolidate the headline metrics across the three conditions. No single strategy is best on all four dimensions at once. FedCS leads on wall-clock efficiency and mean round duration but is the worst on fairness, and on accuracy under non-IID. TiFL leads on straggler overhead and recovers the best fairness, but only after convergence, and its wall-clock time is variable across seeds. Oort is faster than Random in wall-clock time by keeping the per-round cost and the straggler overhead below Random, but it needs more rounds to reach target accuracy. Oort has also second-lowest fairness and reaches a slightly lower accuracy. Random, the non-adaptive baseline, is the most round-efficient and has highest accuracy in every non-IID condition, and is also competitive on fairness. The dimensions are in tension and a gain on one is paid for on another.
 
 \begin{table}[h]
 \centering
-\caption{Cross-heterogeneity benchmark summary on MNLI. $\alpha{=}0.5$ (high non-IID), $\alpha{=}2$ (moderate non-IID), IID. FedCS RTA under $\alpha{=}0.5$ is not reported (target accuracy not reached). IID condition uses 1 seed; all others use 3 seeds (mean $\pm$ std).}
-\label{tab:mnli_cross_alpha}
-\input{assets/tables/mnli_table3_cross_alpha}
+\caption{Cross-heterogeneity efficiency and accuracy on MNLI.
+  $\alpha{=}0.5$ (high non-IID), $\alpha{=}2$ (moderate non-IID), IID.
+  FedCS RTA and TTA under $\alpha{=}0.5$ are not reported (target not reached).
+  IID uses 1 seed; others use 3 seeds (mean $\pm$ std).}
+\label{tab:mnli_cross_alpha_eff}
+\input{assets/tables/mnli_table3a_efficiency}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Cross-heterogeneity participation fairness on MNLI.
+  Conditions and seed counts as in Table~\ref{tab:mnli_cross_alpha_eff}.}
+\label{tab:mnli_cross_alpha_fair}
+\input{assets/tables/mnli_table3b_fairness}
 \end{table}
 
 % ================================================================
@@ -303,7 +314,7 @@ A single explanation is not extended to every result. Oort's loss-based utility 
 \label{sec:rq_summary}
 % ================================================================
 
-\textbf{RQ1.} No single strategy performs well on all four dimensions at once. Each strategy trades strong performance on one or two dimensions for weaker performance on the others. FedCS reaches the target about 2.9 times faster in wall-clock time than Random by cutting the mean round duration, but it permanently excludes about 73\% of clients, gives the lowest fairness, and fails to reach the target accuracy under high non-IID. TiFL gives the tightest straggler control in every condition and recovers the highest fairness, but only after convergence, and its wall-clock time is variable across seeds. Oort is faster than Random in wall-clock time and keeps the per-round cost below Random, but it needs more rounds than Random, reaches a slightly lower accuracy, and gives the second-lowest fairness, below Random in all three seeds. It selects every client in this 300-client pool at least once, yet concentrates its repeated selections, and its claimed round-efficiency advantage does not appear. Random, the non-adaptive baseline, reaches the target in the fewest rounds and the highest accuracy in every non-IID condition. The detailed figures are in Tables~\ref{tab:mnli_efficiency}, \ref{tab:mnli_fairness}, and~\ref{tab:mnli_cross_alpha}.
+\textbf{RQ1.} No single strategy performs well on all four dimensions at once. Each strategy trades strong performance on one or two dimensions for weaker performance on the others. FedCS reaches the target about 2.9 times faster in wall-clock time than Random by cutting the mean round duration, but it permanently excludes about 73\% of clients, gives the lowest fairness, and fails to reach the target accuracy under high non-IID. TiFL gives the tightest straggler control in every condition and recovers the highest fairness, but only after convergence, and its wall-clock time is variable across seeds. Oort is faster than Random in wall-clock time and keeps the per-round cost below Random, but it needs more rounds than Random, reaches a slightly lower accuracy, and gives the second-lowest fairness, below Random in all three seeds. It selects every client in this 300-client pool at least once, yet concentrates its repeated selections, and its claimed round-efficiency advantage does not appear. Random, the non-adaptive baseline, reaches the target in the fewest rounds and the highest accuracy in every non-IID condition. The detailed figures are in Tables~\ref{tab:mnli_efficiency}, \ref{tab:mnli_fairness}, \ref{tab:mnli_cross_alpha_eff}, and~\ref{tab:mnli_cross_alpha_fair}.
 
 
 \textbf{RQ2.} The mechanisms that select clients by their speed transfer from standard federated learning to the Federated LoRA setting, and the mechanisms that select clients by a training signal do not. FedCS's hard deadline, TiFL's speed-tiering, and Oort's system penalty all act on device speed, which the pre-trained start does not change, and all three keep the per-round cost below Random in every condition. TiFL's accuracy-based rebalancing, Oort's loss-based statistical utility, and Oort's selection-history bonus all depend on a signal the model builds up over rounds, and the compressed convergence window does not give that signal enough time to act, while the narrower spread of the loss signal further weakens the utility. A strategy suited to Federated LoRA would do better to rely on information available from the first rounds, such as client speed, than on signals that need many rounds to become reliable.
