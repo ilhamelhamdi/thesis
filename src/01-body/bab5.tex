@@ -37,7 +37,12 @@ This section reports the four evaluation dimensions and answers RQ1. Figure~\ref
 
 Straggler control is the per-round cost component of wall-clock efficiency, and it is the primary claimed advantage of FedCS and TiFL, so it is examined first. Two complementary metrics describe it. Mean Round Duration (MRD) measures the average wall-clock cost of a round. Straggler Overhead (StragOH) measures the relative cost imposed by the slowest client within a round. Table~\ref{tab:mnli_efficiency} reports both at $\alpha = 2$, and Figure~\ref{fig:straggler} shows them side by side. The four strategies split into two clear groups.
 
+\begin{table}[h]
+\centering
+\caption{Efficiency on MNLI ($\alpha{=}2$, 3 seeds). Parentheses give the relative difference from Random.}
+\label{tab:mnli_efficiency}
 \input{assets/tables/mnli_table1_efficiency}
+\end{table}
 
 \textbf{Random} is the reference, with MRD $= 489\,$s and StragOH $= 1.82$. It draws uniformly from all clients, so there is no mechanism that moderates either the average cohort speed or the within-round spread.
 
@@ -135,7 +140,7 @@ The cross-heterogeneity comparison in Figure~\ref{fig:tta} shows the wall-clock 
 
 Final model quality is measured by BestAcc, the accuracy ceiling each strategy reaches independent of when training stops. Figure~\ref{fig:bestacc} shows BestAcc across the three conditions.
 
-At $\alpha = 2$, \textbf{Random} reaches the highest BestAcc at $0.853 \pm 0.003$, with \textbf{TiFL} at $0.845 \pm 0.002$ and \textbf{Oort} at $0.844 \pm 0.001$ close behind. \textbf{FedCS} is the lowest at $0.832 \pm 0.005$. While the differences are small in absolute terms, Random's accuracy is above each of the other strategies in all three seeds. The statistical paired $t$-test also confirms significant differences (FedCS $p = 0.041$, TiFL $p = 0.045$, Oort $p = 0.029$). This is also one of important and suprising finding observed in this experiment. 
+At $\alpha = 2$, \textbf{Random} reaches the highest BestAcc at $0.853 \pm 0.003$, with \textbf{TiFL} at $0.845 \pm 0.002$ and \textbf{Oort} at $0.844 \pm 0.001$ close behind. \textbf{FedCS} is the lowest at $0.832 \pm 0.005$. While the differences are small in absolute terms, Random's accuracy is above each of the other strategies in all three seeds. The statistical paired $t$-test also confirms significant differences (FedCS $p = 0.041$, TiFL $p = 0.045$, Oort $p = 0.029$).
 
 This counterintuitive result can be explained by the \textit{solution bias} described in Power-of-Choice~\citep{PowerOfChoice}. A high selection skew toward a specific subset of clients reduces the representativeness of the global data mixture, increasing non-vanishing bias and shifting the converged model to a suboptimal point.
 
@@ -165,14 +170,19 @@ Participation fairness measures whether clients are included equitably. Figure~\
 
 Note that none of the three strategies was designed to make participation fair. FedCS and TiFL do not address it, and Oort treats it as an optional setting a developer may tune rather than a default goal. Participation fairness still matters for the long-term health of a federation, as Chapter~\ref{bab:1} explained, so this study measures it as a primary dimension. The results below therefore show how strategies built for efficiency behave on a dimension they were not built for, which is a gap their original evaluations did not examine.
 
+\begin{table}[h]
+\centering
+\caption{Participation fairness on MNLI ($\alpha{=}2$, 3 seeds). Parentheses give the absolute difference from Random.}
+\label{tab:mnli_fairness}
 \input{assets/tables/mnli_table2_fairness}
+\end{table}
 
 \textbf{Random} grows steadily in JFI, from the start of training to $0.856 \pm 0.008$ at $R^*$ and $0.912 \pm 0.003$ at $R_{\max}$, with a $\Delta$JFI of $0.056$. The growth is the law of large numbers in action. With 30 clients drawn uniformly from 300 each round, the participation counts move toward uniformity over time, but the process is slow and needs many rounds to complete.
 
 \textbf{FedCS} has the most extreme outcome. Its JFI is $0.213 \pm 0.002$ at $R^*$, barely above the minimum, and it does not change at $R_{\max}$. About 73\% of clients, roughly $219$ of $300$, are never selected in any seed. The hard deadline excludes slow clients from the first round and never revisits them, and there is no correction mechanism, so the fairness profile is fixed at profiling time.
 
 
-\textbf{Oort} reaches $0.646 \pm 0.053$ at $R^*$, far below Random and confirmed in all three seeds ($p = 0.023$, paired $t$-test, $n = 3$), and $0.715 \pm 0.048$ at $R_{\max}$, still below Random. The result is notable because Oort selects every client at least once by about round 13, shown in Figure~\ref{fig:exploration}, so its never-selected count is zero. Reaching every clients once is not the same as including them equitably. After the early exploration covers all clients, the exploitation phase concentrates its repeated selections on a narrow set of clients. Oort shows that a strategy can touch the whole pool and still spread participation very unevenly across it.
+\textbf{Oort} reaches $0.646 \pm 0.053$ at $R^*$, far below Random and confirmed in all three seeds ($p = 0.023$, paired $t$-test, $n = 3$), and $0.715 \pm 0.048$ at $R_{\max}$, still below Random. The result is notable because Oort selects every client at least once by about round 13, shown in Figure~\ref{fig:exploration}, so its never-selected count is zero. Reaching every client once is not the same as including them equitably. After the early exploration covers all clients, the exploitation phase concentrates its repeated selections on a narrow set of clients. Oort shows that a strategy can touch the whole pool and still spread participation very unevenly across it.
 % TODO refine
 
 \textbf{TiFL} shows the most distinctive pattern over time. Its JFI is $0.753 \pm 0.031$ at $R^*$, below both Random and Oort, but $0.954 \pm 0.006$ at $R_{\max}$, the highest of any strategy, with a $\Delta$JFI of $+0.200$. Two mechanisms drive this late recovery. First, the adaptive probability update, applied every $I = 5$ rounds, gradually raises the selection probability of under-performing tiers, so each cycle moves the distribution slightly closer to uniformity. Second, and more structurally, each tier receives a fixed credit budget at initialisation, about $\lfloor R_{\max} / m \rfloor = 16$ rounds for the six tiers used here. Tiers selected often in early training exhaust their credits and become ineligible, which forces a redistribution toward under-selected tiers in later rounds. Most of this redistribution lands after $R^*$, which produces the sharp JFI recovery between $R^*$ and $R_{\max}$ in Figure~\ref{fig:jfi_round}. A practitioner stopping at $R^*$ observes TiFL while the redistribution is still underway, well below what the full mechanism reaches given a longer budget. The mechanism is not defective, it simply completes after training has stopped.
@@ -214,8 +224,12 @@ The cross-heterogeneity comparison in Figure~\ref{fig:jfi_cross} is coherent wit
 
 Table~\ref{tab:mnli_cross_alpha} consolidates the headline metrics across the three conditions. No single strategy is best on all four dimensions at once. FedCS leads on wall-clock efficiency and straggler control but is the worst on fairness, and on accuracy under non-IID. TiFL leads on straggler overhead and recovers the best fairness, but only after convergence, and its wall-clock time is variable across seeds. Oort is faster than Random in wall-clock time by keeping the per-round cost and the straggler overhead below Random, but it needs more rounds to reach target accuracy. Oort has also second-lowest fairness and reaches a slightly lower accuracy. Random, the non-adaptive baseline, is the most round-efficient and has highest accuracy in every non-IID condition, and is also competitive on fairness. The dimensions are in tension and a gain on one is paid for on another.
 
+\begin{table}[h]
+\centering
+\caption{Cross-heterogeneity benchmark summary on MNLI. $\alpha{=}0.5$ (high non-IID), $\alpha{=}2$ (moderate non-IID), IID. FedCS RTA under $\alpha{=}0.5$ is not reported (target accuracy not reached). IID condition uses 1 seed; all others use 3 seeds (mean $\pm$ std).}
+\label{tab:mnli_cross_alpha}
 \input{assets/tables/mnli_table3_cross_alpha}
-
+\end{table}
 
 % ================================================================
 \section{Mechanism Transfer Analysis}
@@ -251,7 +265,7 @@ The mechanisms that rely on signal from training, such as client's loss or accur
 
 TiFL's adaptive tier rebalancing does not complete in the convergence time. The mechanism is built to protect model quality. It shifts selection probability toward tiers whose recent performance is weaker, so the model is not driven only by the fast tiers. This adjustment is read from the training signal, so it needs many rounds to act. The probability update is applied every $I = 5$ rounds, so by $R^* \approx 57$ it has run at most $\lfloor 57 / 5 \rfloor = 11$ cycles. A second effect comes from the tier credit budget. Each tier receives about $\lceil R_{\max} / m \rceil = 17$ rounds of credit for the six tiers, and tiers used heavily early in training exhaust their credit and become ineligible, which forces a redistribution toward under-selected tiers. Most of this redistribution lands after $R^*$. A visible side effect of the late redistribution falls on participation, because spreading selection across tiers also spreads the selection counts more evenly. This side effect is what the fairness trajectory in Figure~\ref{fig:jfi_round} display, and it is why TiFL's $\Delta$JFI is large, between $0.155$ and $0.224$, and grows with heterogeneity. The mechanism is not broken, but it just runs out of rounds before it finishes.
 
-Oort's loss-based statistical utility does not reproduce the round-efficiency advantage its paper reports. In standard federated learning Oort reaches the target in $1.3$ to $14.1$ times fewer rounds than random selection. In this setting it does not, needing $31.7$ rounds against Random's $25.3$ at $\alpha = 2$ and $54.7$ against $38.0$ at $\alpha = 0.5$. Two hypotheses can explain why Oort's utility function fails to improve round efficiency. First, the system penalty may excessively discount the loss-based statistical signal, pulling selection toward fast clients regardless of their utility. Second, the pre-trained initialisation inherent to Federated LoRA likely narrows the spread of training losses between clients, weakening the loss metric as a differentiating signal. Because this research evaluates Oort as a unified system, it cannot isolate whether the penalty cancels out a valid statistical benefit, or if the statistical utility itself is ineffective in this setting. This left as future work.
+Oort's loss-based statistical utility does not reproduce the round-efficiency advantage its paper reports. In standard federated learning Oort reaches the target in $1.3$ to $14.1$ times fewer rounds than random selection. In this setting it does not, needing $31.7$ rounds against Random's $25.3$ at $\alpha = 2$ and $54.7$ against $38.0$ at $\alpha = 0.5$. Two hypotheses can explain why Oort's utility function fails to improve round efficiency. First, the system penalty may excessively discount the loss-based statistical signal, pulling selection toward fast clients regardless of their utility. Second, the pre-trained initialisation inherent to Federated LoRA likely narrows the spread of training losses between clients, weakening the loss metric as a differentiating signal. Because this research evaluates Oort as a unified system, it cannot isolate whether the penalty cancels out a valid statistical benefit, or if the statistical utility itself is ineffective in this setting. This is left as future work.
 
 
 
