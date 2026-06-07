@@ -25,7 +25,7 @@ This section reports the four evaluation dimensions and answers RQ1. Figure~\ref
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.78\linewidth]{assets/figures/g1_acc_round}
+    \includegraphics[width=0.9\linewidth]{assets/figures/g1_acc_round}
     \caption{Accuracy against round on MNLI ($\alpha = 2$). Bands show $\pm 1$ standard deviation over three seeds. Dotted lines mark the mean $R^*$.}
     \label{fig:acc_round}
 \end{figure}
@@ -49,7 +49,7 @@ Straggler control is the per-round cost component of wall-clock efficiency, and 
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.92\linewidth]{assets/figures/g1_straggler}
+    \includegraphics[width=1.0\linewidth]{assets/figures/g1_straggler}
     \caption{Mean round duration and straggler overhead on MNLI ($\alpha = 2$).}
     \label{fig:straggler}
 \end{figure}
@@ -86,7 +86,7 @@ At $\alpha = 2$, \textbf{Random} reaches the target in the fewest rounds, with a
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.8\linewidth]{assets/figures/g2_rta}
+    \includegraphics[width=1.0\linewidth]{assets/figures/g2_rta}
     \caption{Round efficiency (RTA) across heterogeneity. Lower is better. FedCS at $\alpha = 0.5$ does not reach the target.}
     \label{fig:rta}
 \end{figure}
@@ -116,14 +116,14 @@ The cross-heterogeneity comparison in Figure~\ref{fig:tta} shows the wall-clock 
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.78\linewidth]{assets/figures/g1_acc_wallclock}
+    \includegraphics[width=0.9\linewidth]{assets/figures/g1_acc_wallclock}
     \caption{Accuracy against wall-clock time on MNLI ($\alpha = 2$). Dotted lines mark TTA.}
     \label{fig:acc_wallclock}
 \end{figure}
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.7\linewidth]{assets/figures/g2_tta}
+    \includegraphics[width=1.0\linewidth]{assets/figures/g2_tta}
     \caption{Wall-clock efficiency (TTA) across heterogeneity. Lower is better. FedCS at $\alpha = 0.5$ does not reach the target.}
     \label{fig:tta}
 \end{figure}
@@ -141,14 +141,14 @@ This pattern can be explained by \textit{solution bias} that Power-of-Choice~\ci
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.7\linewidth]{assets/figures/g2_bestacc}
+    \includegraphics[width=1.0\linewidth]{assets/figures/g2_bestacc}
     \caption{Best accuracy across heterogeneity on MNLI.}
     \label{fig:bestacc}
 \end{figure}
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.95\linewidth]{assets/figures/g2_acc_round}
+    \includegraphics[width=1.0\linewidth]{assets/figures/g2_acc_round}
     \caption{Accuracy against round across heterogeneity on MNLI.}
     \label{fig:acc_cross}
 \end{figure}
@@ -179,21 +179,21 @@ Note that none of the three strategies was designed to make participation fair. 
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.78\linewidth]{assets/figures/g1_jfi_round}
+    \includegraphics[width=0.8\linewidth]{assets/figures/g1_jfi_round}
     \caption{Participation fairness (JFI) against round on MNLI ($\alpha = 2$).}
     \label{fig:jfi_round}
 \end{figure}
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.78\linewidth]{assets/figures/g1_sel_histogram}
+    \includegraphics[width=0.8\linewidth]{assets/figures/g1_sel_histogram}
     \caption{Client selection-count distribution by $R^*$ on MNLI ($\alpha = 2$).}
     \label{fig:sel_histogram}
 \end{figure}
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.78\linewidth]{assets/figures/g1_exploration}
+    \includegraphics[width=0.8\linewidth]{assets/figures/g1_exploration}
     \caption{Cumulative client exploration on MNLI ($\alpha = 2$).}
     \label{fig:exploration}
 \end{figure}
@@ -202,7 +202,7 @@ The cross-heterogeneity comparison in Figure~\ref{fig:jfi_cross} is coherent wit
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.7\linewidth]{assets/figures/g2_jfi_rstar}
+    \includegraphics[width=1.0\linewidth]{assets/figures/g2_jfi_rstar}
     \caption{Participation fairness (JFI@$R^*$) across heterogeneity on MNLI.}
     \label{fig:jfi_cross}
 \end{figure}
@@ -258,7 +258,7 @@ Oort's temporal-uncertainty bonus does not have enough rounds to act. The bonus 
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.95\linewidth]{assets/figures/rq2_oort_t}
+    \includegraphics[width=1.0\linewidth]{assets/figures/rq2_oort_t}
     \caption{Oort preferred duration $T$ and exploration factor $\varepsilon$ over training on MNLI.}
     \label{fig:oort_t}
 \end{figure}
