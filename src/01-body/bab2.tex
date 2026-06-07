@@ -77,13 +77,14 @@ Since $r \ll \min(d, k)$, the trainable parameter count per adapted layer reduce
 
 \begin{figure}[h]
     \centering
-    \includegraphics[width=0.78\linewidth]{assets/figures/federated_lora_architecture}
+    \includegraphics[width=1.0\linewidth]{assets/figures/federated_lora_architecture}
     \caption{Architecture and workflow of Federated LoRA}
     \label{fig:fed_lora_architecture_workflow}
 \end{figure}
 
-Federated fine-tuning with LoRA (Federated LoRA) follows the same synchronous round structure as standard FL but differs fundamentally in what is exchanged, as illustrated in Figure~\ref{fig:fed_lora_architecture_workflow}. The server holds the current global LoRA adapter $(A^{(t)}, B^{(t)})$ alongside the frozen base model $W_0$ (Step~1) and selects a subset of clients (Step~2). Only the adapter $(A^{(t)}, B^{(t)})$ is distributed to each selected client (Step~3); the base model $W_0$ is pre-loaded on every device and is never retransmitted. Each client merges the received adapter with its locally stored $W_0$ and fine-tunes on its private data (Step~4). Each client then uploads its trained adapter $(A_i^{(t)}, B_i^{(t)})$ to the server (Step~5). The server aggregates the returned adapters into an updated global adapter $(A^{(t+1)}, B^{(t+1)})$ (Step~6). The updated adapter is broadcast to the next selected clients in the following round (Step~7). The global objective over the adapter parameters is as follows.
+Federated fine-tuning with LoRA (Federated LoRA) follows the same synchronous round structure as standard FL but differs fundamentally in what is exchanged, as illustrated in Figure~\ref{fig:fed_lora_architecture_workflow}. The server holds the current global LoRA adapter $(A^{(t)}, B^{(t)})$ alongside the frozen base model $W_0$ (Step~1) and selects a subset of clients (Step~2). Only the adapter $(A^{(t)}, B^{(t)})$ is distributed to each selected client (Step~3); the base model $W_0$ is pre-loaded on every device and is never retransmitted. Each client merges the received adapter with its locally stored $W_0$ and fine-tunes on its private data (Step~4). Each client then uploads its trained adapter $(A_i^{(t)}, B_i^{(t)})$ to the server (Step~5). The server aggregates the returned adapters into an updated global adapter $(A^{(t+1)}, B^{(t+1)})$ (Step~6). The updated adapter is broadcast to the next selected clients in the following round (Step~7). 
 
+The global objective of Federated LoRA over the adapter parameters is as follows.
 \begin{equation}
     \min_{A, B}\; F(A,B) = \sum_{k=1}^{N} \frac{n_k}{n}\, F_k(A,B),
     \qquad
@@ -111,7 +112,7 @@ Participation fairness in client selection has received increasing attention. Po
 \label{sec:baselines}
 %-----------------------------------------------------------------------------%
 
-These three algorithms, FedCS, TiFL, and Oort, represent the three canonical paradigms of heuristic-based client selection: resource-based deadline filtering, latency-based tiering, and utility-based joint optimisation \citep{FedRank2024}. We describe each strategy and state its original mechanism explicitly, as these are the mechanisms being tested under Federated LoRA discussed in Section~\ref{sec:results}.
+These three algorithms, FedCS, TiFL, and Oort, represent the three canonical paradigms of heuristic-based client selection: resource-based deadline filtering, latency-based tiering, and utility-based joint optimisation \citep{FedRank2024}. We describe each strategy and state its original mechanism explicitly, as these are the mechanisms being tested under Federated LoRA discussed in Section~\ref{sec:mechanism}.
 
 \subsubsection{FedCS}
 
@@ -124,7 +125,7 @@ where $T_{\text{cs}}$ is client selection time, $T^d_{\mathbb{S}}$ is distributi
 
 
 \begin{algorithm}[h]
-\caption{FedCS: Greedy Client Selection (Algorithm 3 in \citep{FedCS})}
+\caption{FedCS: Greedy Client Selection -- Algorithm 3 in \citep{FedCS}}
 \label{alg:fedcs}
 \begin{algorithmic}[1]
 \Require Candidate pool $\mathbb{K}'$, deadline $T_{\text{round}}$
@@ -156,10 +157,10 @@ Note that because this study fixes $K$ to hold the per-round communication budge
 
 \textbf{TiFL} \citep{TiFL} takes a tier-based approach. It first profiles all clients by their training latency and groups them into $m$ tiers. In each round, the scheduler selects exactly one tier and then randomly samples $K$ clients from that tier. By keeping selected clients in each round homogeneous in speed, TiFL reduces waiting duration of straggler within each round.
 
-TiFL's key contribution is the adaptive tier selection algorithm (Algorithm~\ref{alg:tifl}), which adjusts tier selection probabilities based on per-tier accuracy. Tiers with lower accuracy receive higher selection probability, correcting distributional bias over time. A Credits mechanism limits how many times slower tiers can be selected, enforcing a soft upper bound on total training time.
+TiFL's key contribution is the adaptive tier selection algorithm (Algorithm~\ref{alg:tifl}), which adjusts tier selection probabilities based on per-tier accuracy. Tiers with lower accuracy receive higher selection probability, correcting distributional bias over time. A credits mechanism limits how many times slower tiers can be selected, enforcing a soft upper bound on total training time.
 
 \begin{algorithm}[h]
-\caption{TiFL: Adaptive Tier Selection (Algorithm 2 in \citep{TiFL})}
+\caption{TiFL: Adaptive Tier Selection -- Algorithm 2 in \citep{TiFL}}
 \label{alg:tifl}
 \begin{algorithmic}[1]
 \Require $Credits_t$: credits of Tier $t$, $I$: interval of changing probabilities, $\textit{TestData}_t$: evaluation dataset of tier $t$, $A^r_t$: test accuracy of tier $t$ at round $r$, $\tau$: set of Tiers
@@ -217,13 +218,13 @@ TiFL's key contribution is the adaptive tier selection algorithm (Algorithm~\ref
 
 At the scale of thousands of clients, a pre-training profiling phase would impose significant overhead. Oort therefore models client selection as a Multi-Armed Bandit (MAB) problem, where each client is an arm and the utility score is the reward. The MAB formulation avoids upfront profiling by learning client utilities through selective participation. The MAB framework introduces an exploration--exploitation dilemma: the selector must balance exploiting clients with known high utility against exploring clients whose utilities are not yet known. Oort resolves this with an Epsilon-Greedy strategy, which begins in a predominantly exploration mode and shifts progressively toward exploitation as the client pool is profiled. At each round, an exploration budget of $\varepsilon K$ slots is filled by speed-ranked unexplored clients, while the remaining $(1-\varepsilon)K$ slots are filled by utility-ranked exploitation.
 
-Oort also introduces a pacer mechanism that dynamically relaxes $T$ when cumulative utility plateaus, so it can admit slower clients with high statistical utility. The staleness correction term $\sqrt{0.1 \log R \,/\, L(i)}$ is borrowed from Upper Confidence Bound (UCB) bandit methods, where it inflates the utility estimate for clients that have not been selected recently, ensuring under-sampled clients are periodically revisited. Algorithm~\ref{alg:oort} summarises the full selection procedure.
+Oort also introduces a pacer mechanism that dynamically relaxes $T$ when cumulative utility plateaus, so it can admit slower clients with high statistical utility. The staleness correction term $\sqrt{0.1 \log R \,/\, L(i)}$ is borrowed from Upper Confidence Bound (UCB) bandit methods, where it is combined with the utility score for clients that have not been selected recently to ensures under-sampled clients are periodically revisited. Algorithm~\ref{alg:oort} summarises the Oort's full clients selection procedure.
 
 Oort further strengthens robustness against outlier clients through two mechanisms. A \textit{credit} mechanism blacklists any client selected a set number of consecutive times, preventing a single client from dominating the training process. A \textit{utility clip} restricts the exploitation pool to clients whose utility exceeds a configurable percentile threshold of the full utility distribution, filtering out clients with anomalously high apparent utility that may indicate corrupted or noisy gradients. Within the admitted pool, clients are sampled probabilistically by utility score rather than selected deterministically, further reducing the influence of any single outlier.
 
 
 \begin{algorithm}[h]
-\caption{Oort: Participant Selection w/ Exploration-Exploitation (Algorithm 1 in \citep{Oort})}
+\caption{Oort: Participant Selection w/ Exploration-Exploitation -- Algorithm 1 in \citep{Oort}}
 \label{alg:oort}
 \begin{algorithmic}[1]
 \Require Client set $\mathbb{C}$, sample size $K$, exploitation factor $\varepsilon$, pacer step $\Delta$, step window $W$, penalty $\alpha$
@@ -264,7 +265,7 @@ Oort further strengthens robustness against outlier clients through two mechanis
 \textbf{Mechanisms under evaluation:} 
 \begin{itemize}
     \item (\textbf{M1}) High statistical-utility clients improve gradient quality. Oort claims $1.3\times$--$14.1\times$ fewer rounds than random to reach target accuracy and 6.6\%--9.8\% higher final accuracy on image and language benchmarks \citep{Oort}.
-    \item (\textbf{M2}) The system penalty reduces per-round duration by discounting slow clients. Oort achieves comparable speedup from both statistical and system optimizations (Figure 10 in \citep{Oort}).
+    \item (\textbf{M2}) The system penalty reduces per-round duration by discounting slow clients' utility scores. Oort achieves comparable speedup from both statistical and system optimizations (Figure 10 in \citep{Oort}).
     \item (\textbf{M3}) The exploration-exploitation strategy with staleness incentives prevents permanent exclusion of any client \citep{Oort}.
 \end{itemize}
   
