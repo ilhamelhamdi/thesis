@@ -89,13 +89,13 @@ Three seeds, which are 42, 123, and 456, are used for the two non-IID settings. 
 \label{sec:stopping_point_on_convergence}
 %-----------------------------------------------------------------------------%
 
-In this research, the evaluation result and analysis uses three reference points in training time. (1) Round-to-Accuracy (RTA) is the round at which a strategy first reaches the target accuracy of 0.80 and it measures learning speed. (2) The convergence checkpoint $R^*$ is the round at which the model has settled and stops improving. (3) The full budget $R_{\max} = 100$ is the longest the training is allowed to run.
+The evaluation utilizes three reference points in training time: (1) Round-to-Accuracy (RTA) is the round at which a strategy first reaches the target accuracy of 0.80 to measure the learning speed; (2) The convergence checkpoint $R^*$ is the round at which the model stabilizes and stops improving; and (3) The full budget $R_{\max} = 100$ is the maximum allowed training duration.
 
-$R^*$ is obtained for each run by patience-based early stopping, following the convention used by FairFedCS \citep{FairFedCS}. Starting from a minimum round $R_{\min} = 20$, $R^*$ is the first round at which the validation loss has not improved over its best value for $P = 20$ consecutive rounds. This is the round at which a developer using the same rule would stop training. In the experiments RTA falls in the range of about 25 to 36 rounds, and $R^*$ is reached well within the 100-round budget.
+$R^*$ is determined for each run via patience-based early stopping, following the convention established by FairFedCS \citep{FairFedCS}. With a minimum round $R_{\min} = 20$, $R^*$ is defined as the first round where the validation loss fails to improve by at least $\delta = 0.005$ over its best value for $P = 20$ consecutive rounds. This simulates a practical stopping condition for a developer deploying the model. In the experiments, RTA generally falls between 25 and 36 rounds, and $R^*$ is consistently reached within the 100-round budget.
 
-The checkpoint matters because of the setting this study examines. Federated LoRA starts from a pre-trained model, so the model converges within a small number of rounds, and the span from the start of training to $R^*$ is short. This is the compressed convergence window that the thesis argues stress tests the strategies. A mechanism that needs many rounds of feedback to take effect has little room to act before the model has already converged. Measuring $R^*$ gives the round at which this happens, so it is needed to support the analysis in Chapter~\ref{bab:5}.
+Because Federated LoRA fine-tunes a pre-trained model, convergence typically occurs within a small number of rounds. $R^*$ effectively captures this compressed convergence window, establishing a strict boundary to evaluate whether a client selection or scheduling mechanism can take effect before the model stabilizes.
 
-The scalar metrics are read at both $R^*$ and $R_{\max}$. Reading at $R^*$ gives the result a developer would see at practical convergence. Reading at $R_{\max}$ captures any effect that completes only after the model has converged, such as a shift in participation that builds up over later rounds. Measuring fairness after convergence also follows FairFedCS \citep{FairFedCS}. Using both points lets Chapter~\ref{bab:5} separate the developer-facing result from the full effect of a mechanism over the whole budget.
+Metrics are recorded at both $R^*$ and $R_{\max}$. Evaluating at $R^*$ reflects the practical result at convergence, while evaluating at $R_{\max}$ captures post-convergence behaviors, such as shifts in participation fairness that accumulate over the remaining budget \citep{FairFedCS}. Using both checkpoints enables Chapter~\ref{bab:5} to separate the immediate developer-facing outcome from the long-term systemic effects of a mechanism.
 
 
 %-----------------------------------------------------------------------------%
@@ -103,63 +103,64 @@ The scalar metrics are read at both $R^*$ and $R_{\max}$. Reading at $R^*$ gives
 \label{sec:eval_metrics}
 %-----------------------------------------------------------------------------%
 
-The metrics are grouped by the four dimensions stated in the research questions. Each dimension has one main metric. Some dimensions have supporting metrics that explain the main one. Table~\ref{tab:metric_checkpoints} states the reference point at which each metric is read.
+The metrics are grouped by the four dimensions stated in the research questions. Each dimension features a primary metric, with supporting metrics provided to contextualize the primary results. Table~\ref{tab:metric_checkpoints} summarizes the reference point at which each metric is read.
 
 % ----------------------------------------------------------------
 \subsection{Wall-Clock Efficiency}
 \label{sec:metric_wallclock}
 % ----------------------------------------------------------------
 
-The main metric is Wall-clock Time-to-Accuracy (TTA). It is defined as the total simulated wall-clock time from the start of training until the target accuracy is first reached. In synchronous federated learning, a round lasts as long as its slowest selected client. The wall-clock cost of a round therefore depends on two things, which are the average client duration and the extra delay caused by the slowest client running behind the average. Two supporting metrics, both defined in this research, describe these two parts.
+The primary metric is \textbf{Wall-clock Time-to-Accuracy (TTA)}, defined as the total simulated wall-clock time from the start of training until the target accuracy is first reached. In synchronous federated learning, the duration of a round is dictated by its slowest selected client. Consequently, the wall-clock cost depends on the average client duration and the extra delay induced by stragglers. Two supporting metrics describe these components.
 
-For each round $r$, let $\mathcal{S}_r$ be the set of $K$ selected clients and $D_{r,i}$ the duration of client $i$ in that round. Let $\bar{D}_r = \frac{1}{K} \sum_{i \in \mathcal{S}_r} D_{r,i}$ be the mean client duration in round $r$. Mean Round Duration (MRD) is the average of $\bar{D}_r$ over the rounds up to $R^*$.
+For each round $r$, let $\mathcal{S}_r$ be the set of $K$ selected clients and $D_{r,i}$ the duration of client $i$ in that round. Let $\bar{D}_r = \frac{1}{K} \sum_{i \in \mathcal{S}_r} D_{r,i}$ be the mean client duration in round $r$. \textbf{Mean Round Duration (MRD)} is the average of $\bar{D}_r$ over the rounds up to $R^*$. A lower MRD indicates that the strategy systematically selects faster clients.
 \begin{equation}
     \text{MRD} = \frac{1}{R^*} \sum_{r=1}^{R^*} \bar{D}_r .
     \label{eq:mrd}
 \end{equation}
-A lower MRD means the strategy picks faster clients on average. Straggler Overhead (StragOH) is the average over the same rounds of the per-round ratio of the slowest duration to the mean duration, minus one.
+
+\textbf{Straggler Overhead (StragOH)} is the average over the same rounds of the per-round ratio of the slowest duration to the mean duration, minus one.
 \begin{equation}
     \text{StragOH} = \frac{1}{R^*} \sum_{r=1}^{R^*} \left( \frac{\max_{i \in \mathcal{S}_r} D_{r,i}}{\bar{D}_r} - 1 \right) .
     \label{eq:stragoh}
 \end{equation}
-A value of zero means all selected clients finish at the same time. A value of one means the slowest client takes twice the average round time.
+A value of zero indicates that all selected clients finish simultaneously, while a value of one indicates the slowest client takes twice the average round time.
 
-Both metrics are averaged over the rounds up to $R^*$. This window covers the active learning phase, from the start of training to the round where the model stops improving. Rounds after $R^*$ are not part of the training that produces the result, so including them would only pad the average. Using this window also puts MRD and StragOH on the same footing as the participation metrics read at $R^*$, so each strategy is characterised on one consistent window.
+Both metrics are averaged over the rounds up to $R^*$. This window strictly covers the active learning phase, aligning MRD and StragOH with the participation metrics read at $R^*$ and ensuring each strategy is characterised over a consistent, active training window.
 
-Adding the per-round cost over the rounds needed to reach the target gives an approximate split of TTA.
+Aggregating the per-round cost over the rounds needed to reach the target yields an approximate decomposition of TTA:
 \begin{equation}
     \text{TTA} \approx \text{RTA} \times \text{MRD} \times (1 + \text{StragOH}).
     \label{eq:tta_decomp}
 \end{equation}
-The split separates the round count, the average client speed, and the within-round spread. It is an approximation and not an exact identity for two reasons. First, TTA is accumulated only up to the round where the target accuracy is reached, while MRD and StragOH summarise behaviour up to $R^*$. The split still holds closely because each strategy keeps selecting clients in the same way across rounds, so the average per-round cost over the longer window stays close to the average over the shorter one. Second, the mean of a product is not the same as the product of the means. The split is therefore used as an aid for tracing differences in TTA to the three parts, not as an exact formula.
+This decomposition is an approximation because TTA accumulates only up to RTA, whereas MRD and StragOH are averaged up to $R^*$, and because the mean of a product differs from the product of means. However, because selection rules apply their policies consistently across all rounds, Equation~\ref{eq:tta_decomp} serves as a robust analytical tool to trace variations in TTA directly back to algorithmic round count, average client speed, and within-round straggler delays.
 
 % ----------------------------------------------------------------
 \subsection{Round Efficiency}
 \label{sec:metric_round}
 % ----------------------------------------------------------------
 
-The metric is Round-to-Accuracy (RTA), the number of rounds needed to first reach the target accuracy of 0.80. RTA separates the quality of the selection rule from hardware speed. A lower RTA means the strategy picks clients whose updates are more useful per round, apart from how long each round takes in wall-clock time.
+The metric is \textbf{Round-to-Accuracy (RTA)}, the number of rounds required to first achieve the target accuracy of 0.80. RTA isolates the algorithmic quality of the selection rule from hardware speed. A lower RTA indicates that the strategy selects clients providing higher utility per round, independent of wall-clock duration.
 
 % ----------------------------------------------------------------
 \subsection{Model Quality}
 \label{sec:metric_quality}
 % ----------------------------------------------------------------
 
-The metric is Best Accuracy (BestAcc), the highest global validation accuracy reached at any round within the budget. The peak is used rather than the accuracy at a fixed round for two reasons. It matches the best checkpoint a developer would deploy. It is also stable here, because the pre-trained LoRA curves flatten smoothly, so the peak is a real ceiling and not a noise spike. Under this flattening the peak, the accuracy at $R^*$, and the accuracy at $R_{\max}$ differ by about one percentage point, so the choice of point has little effect on the comparison.
+The metric is \textbf{Best Accuracy (BestAcc)}, representing the highest global validation accuracy achieved at any round within the full budget. This peak reflects the optimal checkpoint a developer would deploy. Because the pre-trained LoRA learning curves flatten smoothly rather than exhibiting severe noise spikes, this peak represents a stable capability ceiling for the global model.
 
 % ----------------------------------------------------------------
 \subsection{Participation Fairness}
 \label{sec:metric_fairness}
 % ----------------------------------------------------------------
 
-The primary metric is Jain's Fairness Index (JFI), computed over the cumulative per-client selection counts:
+The primary metric is \textbf{Jain's Fairness Index (JFI)}, computed over the cumulative per-client selection counts:
 \begin{equation}
     \text{JFI} = \frac{\left(\sum_{i=1}^{N} x_i\right)^2}{N \cdot \sum_{i=1}^{N} x_i^2},
     \label{eq:jfi}
 \end{equation}
-where $x_i$ is the number of rounds in which client $i$ was selected. A value of 1 indicates perfectly uniform participation. A value below 1 reflects concentration of selection among a subset of clients. JFI is read at both $R^*$ and $R_{\max}$. The quantity $\Delta\text{JFI} = \text{JFI}@R_{\max} - \text{JFI}@R^*$ captures fairness recovery that occurs after convergence.
+where $x_i$ is the number of rounds in which client $i$ was selected. A value of 1 indicates perfectly uniform participation, whereas a value below 1 reflects the concentration of selection among a subset of clients. JFI is evaluated at both $R^*$ and $R_{\max}$. The quantity $\Delta\text{JFI} = \text{JFI}@R_{\max} - \text{JFI}@R^*$ isolates fairness recovery or degradation that occurs post-convergence.
 
-Two supporting metrics describe the participation pattern behind the index. The cumulative exploration ratio is the fraction of unique clients selected at least once. The never-selected count is the number of clients not selected at all by $R^*$.
+Two supporting metrics describe the underlying participation patterns: the cumulative exploration ratio (the fraction of unique clients selected at least once) and the never-selected count (the number of clients not selected at all by $R^*$).
 
 \begin{table}[h]
 \centering
