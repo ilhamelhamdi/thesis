@@ -202,34 +202,47 @@ None of the three strategies was designed to make participation fair. FedCS and 
 \input{assets/tables/mnli_table2_fairness}
 \end{table}
 
-\textbf{Random} grows steadily in JFI, reaching $0.856 \pm 0.008$ at $R^*$ and $0.912 \pm 0.003$ at $R_{\max}$, with a $\Delta$JFI of $0.057$. The exploration curve in Figure~\ref{fig:exploration} shows that Random visits new clients gradually each round, covering nearly the full pool by around round 60. With 30 clients drawn uniformly from 300 each round, any client is expected to be selected about 5 to 6 times by $R^*$. Figure~\ref{fig:sel_histogram} confirms this. Most Random clients land between 2 and 9 selections and almost none are at zero.
+\textbf{Random} grows steadily in JFI, reaching $0.856 \pm 0.008$ at $R^*$ and $0.912 \pm 0.003$ at $R_{\max}$, with a $\Delta$JFI of $0.057$. The exploration curve in Figure~\ref{fig:exploration} shows that Random visits new clients gradually each round, covering nearly the full client pool by around round 60. With 30 clients drawn uniformly from 300 each round, any client is expected to be selected about 5 to 6 times by $R^*$. Figure~\ref{fig:sel_histogram} confirms this. Most Random clients land between 2 and 9 selections and almost none are at zero.
 
-\textbf{FedCS} has the most extreme outcome. Its JFI is $0.212 \pm 0.002$ at $R^*$ and does not change at $R_{\max}$. About $73\%$ of clients, roughly $219$ of $300$, are never selected in any seed. Figure~\ref{fig:exploration} shows this directly. FedCS's curve rises to about $27\%$ in the first few rounds and then stays flat for the entire run. Only the clients that pass the speed deadline in round one are ever used again. In Figure~\ref{fig:sel_histogram}, FedCS's curve starts at $0.73$ at $x = 0$, marking the $73\%$ who were never selected. The remaining $27\%$ receive all the selections, some accumulating up to $39$ picks by $R^*$.
+\textbf{FedCS} has the most extreme outcome. Its JFI is $0.212 \pm 0.002$ at $R^*$ and does not change at $R_{\max}$. About $73\%$ of clients, roughly $219$ of $300$, are never selected in any seed. Figure~\ref{fig:exploration} shows this directly. FedCS's client exploration curve rises to about $27\%$ in the first few rounds and then stays flat for the entire run. Only the clients that pass the speed deadline in round one are ever used again. In Figure~\ref{fig:sel_histogram}, FedCS's cumulative client selection count curve starts at $0.73$ at $x = 0$, marking the $73\%$ who were never selected. The remaining $27\%$ receive all the selections, some accumulating up to $39$ picks by $R^*$.
 
 
-\textbf{Oort} reaches $0.646 \pm 0.053$ at $R^*$, far below Random and confirmed in all three seeds ($p = 0.023$, paired $t$-test, $n = 3$), and $0.715 \pm 0.048$ at $R_{\max}$, still below Random. The exploration curve in Figure~\ref{fig:exploration} might suggest Oort is fair. Oort covers the entire pool by around round 13, far faster than any other strategy. But Figure~\ref{fig:sel_histogram} shows what happens after. Once every client has been visited once, Oort picks from a small group it rates as useful. Many clients are visited only once during the early exploration and never picked again. A few favorite clients accumulate many more selections, some up to $17$ times by $R^*$. Oort touches every client but does not include them evenly. Full pool coverage and fair participation are not the same thing.
+\textbf{Oort} reaches $0.646 \pm 0.053$ JFI score at $R^*$, far below Random and statistically confirmed in all three seeds ($p = 0.023$, paired $t$-test, $n = 3$), and $0.715 \pm 0.048$ at $R_{\max}$, still below Random. The exploration curve in Figure~\ref{fig:exploration} might suggest Oort is fair. Oort covers the entire pool by around round 13, far faster than any other strategy. But Figure~\ref{fig:sel_histogram} shows what happens after. Once every client has been visited once, Oort picks from a small group it rates as useful. Many clients are visited only once during the early exploration and never picked again. A few favorite clients accumulate many more selections, some up to $17$ times by $R^*$. Oort touches every client but does not include them evenly. Full pool coverage and fair participation are not the same thing.
 
 \textbf{TiFL} shows the most distinctive pattern over time. Its JFI is $0.753 \pm 0.031$ at $R^*$, below Random, but $0.954 \pm 0.005$ at $R_{\max}$, the highest of any strategy, with a $\Delta$JFI of $+0.200$. The exploration curve in Figure~\ref{fig:exploration} shows that TiFL covers the pool steadily but with wider seed variance than Random, because the tier rotation does not guarantee when each tier's clients are first reached. Two mechanisms drive the sharp JFI rise visible in Figure~\ref{fig:jfi_round} between $R^*$ and $R_{\max}$. First, a probability adjustment applied every $I = 5$ rounds gradually raises the selection chance of tiers that have been picked less often. Second, each tier has a fixed round budget of about $\lceil R_{\max} / m \rceil = 17$ rounds for the six tiers used here. Tiers used early exhaust their budget and become ineligible, which forces later rounds to spread selections across the rest. Most of this redistribution happens after $R^*$. A practitioner stopping at $R^*$ sees TiFL before this redistribution finishes, well below its final value. The mechanism is not broken. It simply finishes after the model has already converged.
 
-\begin{figure}[h]
-    \centering
-    \includegraphics[width=0.8\linewidth]{assets/figures/g1_jfi_round}
-    \caption{Participation fairness (JFI) against round on MNLI ($\alpha = 2$).}
-    \label{fig:jfi_round}
-\end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.8\linewidth]{assets/figures/g1_sel_histogram}
-    \caption{Client selection-count distribution by $R^*$ on MNLI ($\alpha = 2$).}
-    \label{fig:sel_histogram}
-\end{figure}
 
-\begin{figure}[h]
-    \centering
-    \includegraphics[width=0.8\linewidth]{assets/figures/g1_exploration}
-    \caption{Cumulative client exploration on MNLI ($\alpha = 2$).}
-    \label{fig:exploration}
+    \begin{subfigure}{\linewidth}
+        \centering
+        \includegraphics[width=0.8\linewidth]{assets/figures/g1_jfi_round}
+        \caption{Participation fairness (JFI) against round on MNLI ($\alpha = 2$).}
+        \label{fig:jfi_round}
+    \end{subfigure}
+
+    \medskip
+
+    \begin{subfigure}{\linewidth}
+        \centering
+        \includegraphics[width=0.8\linewidth]{assets/figures/g1_exploration}
+        \caption{Cumulative client exploration on MNLI ($\alpha = 2$).}
+        \label{fig:exploration}
+    \end{subfigure}
+
+    \medskip
+
+    \begin{subfigure}{\linewidth}
+        \centering
+        \includegraphics[width=0.8\linewidth]{assets/figures/g1_sel_histogram}
+        \caption{Client selection-count distribution by $R^*$ on MNLI ($\alpha = 2$).}
+        \label{fig:sel_histogram}
+    \end{subfigure}
+
+    \caption{Participation fairness figures on MNLI ($\alpha = 2$).
+             Bands show $\pm 1$ standard deviation over three seeds.}
+    \label{fig:fairness_alpha2}
 \end{figure}
 
 Figure~\ref{fig:jfi_cross} shows the cross-heterogeneity comparison, and the pattern matches these mechanisms. FedCS cuts the same set of clients in every condition, with between $218$ and $220$ clients never selected regardless of the data distribution. TiFL's $\Delta$JFI grows with heterogeneity, from $0.155$ under IID to $0.200$ at $\alpha = 2$ to $0.224$ at $\alpha = 0.5$. Under stronger non-IID the tier signal needs more rounds to stabilize, so the gap between what the mechanism needs and what the training budget provides grows. The never-selected clients count grows in step, from 5 under IID to 14 at $\alpha = 2$ to 24 at $\alpha = 0.5$. Oort's JFI at $R^*$ falls from $0.730$ under IID to $0.646$ at $\alpha = 2$ to $0.558$ at $\alpha = 0.5$. Exploration still covers all clients in every condition, so the never-selected clients count stays at zero, but Oort concentrates its picks more tightly as heterogeneity grows.
