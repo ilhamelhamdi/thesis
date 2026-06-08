@@ -93,6 +93,8 @@ At $\alpha = 2$, \textbf{Random} reaches the target in the fewest rounds, with a
 
 \textbf{FedCS} needs the most at $36.3 \pm 3.4$ rounds, about 43\% more than Random, the largest deficit on this dimension ($p = 0.063$, marginally significant). The significance is only marginal because the deficit, while large on average, is unstable across seeds (33 to 41 rounds), since FedCS trains on a small subset whose composition changes with the seed. Unlike TiFL's rotating tier selection, FedCS permanently excludes the majority of the client pool, so its cohort of fast low-sample clients remains fixed, degrading the per-round learning signal most severely.
 
+The cross-heterogeneity comparison in Figure~\ref{fig:rta} shows that round counts rise as data becomes more non-IID. A reversal appears at the IID condition, where all three non-Random strategies reach the target in fewer rounds than Random (TiFL: 23, Oort: 25, FedCS: 26, against Random: 28). When client data is IID, selection biases do not skew the data distribution seen by the model, so speed-based or tier-based selection carries no accuracy cost per round and can marginally help by reducing noise. The advantage disappears and reverses as heterogeneity grows.
+
 \begin{figure}[h]
     \centering
     \includegraphics[width=1.0\linewidth]{assets/figures/g2_rta}
@@ -100,14 +102,21 @@ At $\alpha = 2$, \textbf{Random} reaches the target in the fewest rounds, with a
     \label{fig:rta}
 \end{figure}
 
-The cross-heterogeneity comparison in Figure~\ref{fig:rta} shows that round counts rise as data becomes more non-IID. A reversal appears at the IID condition, where all three non-Random strategies reach the target in fewer rounds than Random (TiFL: 23, Oort: 25, FedCS: 26, against Random: 28). When client data is IID, selection biases do not skew the data distribution seen by the model, so speed-based or tier-based selection carries no accuracy cost per round and can marginally help by reducing noise. The advantage disappears and reverses as heterogeneity grows.
-
 \textbf{FedCS} does not reach the target accuracy at $\alpha = 0.5$ in any seed, so its RTA is undefined there. This case is a model-quality problem rather than a convergence-speed problem, and it is examined in Section~\ref{sec:model_quality}. Under IID it reaches the target in 26 rounds, just below Random's 28, consistent with the reversal above: when data is IID, FedCS's exclusion of slow clients does not harm per-round informativeness because the excluded clients hold data similar to those included.
 
 \textbf{TiFL} shows the sharpest reversal across conditions. Under IID it is the most round-efficient strategy at 23 rounds, an 18\% improvement over Random's 28. The tier structure can helps as follows. When client distributions are similar, a homogeneous cohort drawn from a single tier provides stable, consistent per-round updates. The advantage steadily narrows as heterogeneity grows. At $\alpha = 2$ TiFL already shows a 12\% deficit, and at $\alpha = 0.5$ it is statistically indistinguishable from Random, both reaching the target in $38.0 \pm 7.5$ and $38.0 \pm 7.8$ rounds respectively. The high variance in both reflects the difficulty of the high-non-IID condition.
 
 \textbf{Oort} shows the widest deficit under strong heterogeneity and the most pronounced trend across conditions. Under IID it needs 25 rounds against Random's 28, slightly faster. At $\alpha = 2$ the gap reverses to $31.7$ compared to Random at $25.3$. At $\alpha = 0.5$ it expands further to $54.7$ against Random at $38.0$. The progressive
 widening is consistent with the mechanism examined in Section~\ref{sec:mechanism}. As non-IID grows, the loss signal becomes harder to exploit reliably for utility-based selection, while the system penalty continues to exclude slower clients, leaving Oort unable to leverage its statistical utility to recover round efficiency.
+
+Figure~\ref{fig:acc_cross} shows how accuracy changes round by round across the three conditions. Under IID all four strategies rise smoothly to the target within about 30 rounds. Under $\alpha = 2$ the curves are still fairly steady, but the strategies begin to separate by how early they cross the 0.80 accuracy line. Under $\alpha = 0.5$, the learning is more unstable as the accuracy values rise and fall unevenly across rounds and the seed bands widen noticeably, so the curves are harder to distinguish. This unevenness is what drives the high seed-to-seed variance in RTA at $\alpha = 0.5$, (for example, Random's $38.0 \pm 7.8$ rounds). When clients hold very different data, drawing a different cohort each round can shift the model in conflicting directions, making round-by-round progress more irregular. FedCS is the most affected as its accuracy curve at $\alpha = 0.5$ never settles above the target, an issue examined in Section~\ref{sec:model_quality}.
+
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1.0\linewidth]{assets/figures/g2_acc_round}
+    \caption{Accuracy against round across heterogeneity on MNLI.}
+    \label{fig:acc_cross}
+\end{figure}
 
 The pattern that holds across all non-IID conditions is that no non-Random strategy consistently beats Random on round efficiency. The IID condition is the exception, where selection biases are data-harmless and each strategy's structural properties can help.
 
@@ -130,14 +139,13 @@ Wall-clock time efficiency combines the round count with the per-round cost into
 
 \textbf{FedCS} is the fastest in wall-clock time, even though it needs the most rounds. It reaches the target in $3.2\,$h, about $2.9 \times$ faster than Random's $9.0\,$h. Its round count is the worst of all strategies, but its MRD is the lowest of any strategy, and its StragOH, while not the lowest, is well below Random. The per-round saving more than compensates for the extra rounds. This is the clearest case in the benchmark where the wall-clock time ranking and the round ranking disagree. A strategy can be the slowest in round count and still finish first in wall-clock time if each round is cheap enough.
 
-\textbf{TiFL} has a wall-clock advantage that is easy to miss from MRD alone. Its MRD and RTA are both close to Random, so on those two factors it would look identical to the baseline. However, its StragOH is the lowest of any strategy, which roughly halves the per-round wall-clock cost. The result is a TTA of about $5.7\,$h. TiFL finishes before Random in all three seeds, but the size of the advantage varies widely across seeds, from $3.98\,$h to $7.92\,$h, because the tier drawn each round determines each round duration. This instability means the wall-clock advantage is not statistically confirmed ($p = 0.128$, paired $t$-test, $n = 3$).
+\textbf{TiFL} has a wall-clock advantage that is easy to miss from MRD alone. Its MRD and RTA are both close to Random, so on those two factors it would look identical to the baseline. However, its StragOH is the lowest of any strategy, which roughly halves the per-round wall-clock cost. The result is a TTA of about $5.7\,$h. TiFL finishes before Random in all three seeds, but the size of the advantage (difference) varies widely across seeds, from $0.8\,$h to $5.3\,$h, because the tier drawn each round determines each round duration. This instability means the wall-clock advantage is not statistically confirmed ($p = 0.128$, paired $t$-test, $n = 3$).
 
 
 \textbf{Oort} reaches the target in about $7.2\,$h against Random's $9.0\,$h, faster in all three seeds ($p = 0.064$, paired $t$-test, $n = 3$). This holds even though Oort needs more rounds than Random. Its lower mean round duration and its below-Random straggler overhead make each round cheaper. The per-round saving also outweighs the extra rounds, so the total time falls below Random. Oort is the second case in the benchmark where the wall-clock time result and the round to accuracy result point in different directions. Oort is slower than Random in round count and faster in wall-clock time, because the system penalty keeps each round cheap.
 
 
-The cross-heterogeneity comparison in Figure~\ref{fig:tta} shows the wall-clock ordering shifting mostly through FedCS. As the straggler analysis showed, FedCS's MRD drops as $\alpha$ decreases, so its wall-clock advantage over Random widens under stronger non-IID. This advantage carries the caveat returned to in Section~\ref{sec:model_quality}. At $\alpha = 0.5$ FedCS never reaches the target, so its TTA is undefined, and a wall-clock speedup is only meaningful when the target is actually reached.
-
+The cross-heterogeneity comparison in Figure~\ref{fig:tta} shows a consistent wall-clock ranking  (FedCS $<$ TiFL $<$ Oort $<$ Random) wherever FedCS reaches the target. The gap between Random and the other strategies widens under stronger non-IID, because Random has no mechanism to limit slow clients and its TTA grows faster as the pool becomes more heterogeneous.
 
 \begin{figure}[h]
     \centering
@@ -146,17 +154,22 @@ The cross-heterogeneity comparison in Figure~\ref{fig:tta} shows the wall-clock 
     \label{fig:tta}
 \end{figure}
 
+\textbf{FedCS} is the fastest in every condition where it reaches the target. Under IID it finishes in $2.5\,$h, which is $3.8\times$ faster than Random's $9.4\,$h, helped by similar round counts (26 vs 28 rounds). At $\alpha = 0.5$ the target is never reached, so TTA is undefined; this is discussed in Section~\ref{sec:model_quality}.
+
+\textbf{TiFL}'s TTA grows slowly with heterogeneity, from $4.0\,$h under IID to $5.7\,$h at $\alpha = 2$ to $7.2\,$h at $\alpha = 0.5$, while Random's TTA at $\alpha = 0.5$ jumps to $20.7\,$h. TiFL's wall-clock advantage over Random consequently widens from $1.6\times$ at $\alpha = 2$ to $2.9\times$ at $\alpha = 0.5$.
+
+\textbf{Oort} holds its advantage across all conditions: $5.8\,$h under IID, $7.2\,$h at $\alpha = 2$, and $11.9\,$h at $\alpha = 0.5$, all below Random. Its speedup over Random grows from $1.3\times$ at $\alpha = 2$ to $1.7\times$ at $\alpha = 0.5$ for the same reason.
+
 % ----------------------------------------------------------------
 \subsection{Final Model Quality}
 \label{sec:model_quality}
 % ----------------------------------------------------------------
 
-Final model quality is measured by BestAcc, the accuracy ceiling each strategy reaches independent of when training stops. Figure~\ref{fig:bestacc} shows BestAcc across the three conditions.
+Final model quality is measured by BestAcc, the peak accuracy a strategy achieves at any round within the full training budget. Figure~\ref{fig:bestacc} shows BestAcc across the three conditions.
 
-At $\alpha = 2$, \textbf{Random} reaches the highest BestAcc at $0.853 \pm 0.003$, with \textbf{TiFL} at $0.845 \pm 0.002$ and \textbf{Oort} at $0.844 \pm 0.001$ close behind. \textbf{FedCS} is the lowest at $0.832 \pm 0.005$. While the differences are small in absolute terms, Random's accuracy is above each of the other strategies in all three seeds. The statistical paired $t$-test also confirms significant differences (FedCS $p = 0.041$, TiFL $p = 0.045$, Oort $p = 0.029$).
+At $\alpha = 2$, \textbf{Random} reaches the highest BestAcc at $0.853 \pm 0.003$, with \textbf{TiFL} at $0.845 \pm 0.002$ and \textbf{Oort} at $0.844 \pm 0.001$ close behind. \textbf{FedCS} is the lowest at $0.832 \pm 0.005$. While the differences are small in absolute terms, Random's accuracy is above each of the other strategies in all three seeds. The statistical paired $t$-test confirms significant differences (FedCS $p = 0.041$, TiFL $p = 0.045$, Oort $p = 0.029$).
 
-This result is consistent with the \textit{solution bias} described in Power-of-Choice~\citep{PowerOfChoice}: a selection skew toward a subset of clients reduces the representativeness of the global data mixture, increasing non-vanishing bias. The effect is most pronounced for FedCS, whose permanent exclusion of 73\% of clients is a direct case of the mechanism. For TiFL and Oort the gaps are below 1 percentage point. While it is statistically confirmed, the small magnitude means selection bias is a plausible but not uniquely established explanation.
-
+This result is consistent with the \textit{solution bias} described in Power-of-Choice~\citep{PowerOfChoice}: a selection skew toward a subset of clients reduces the representativeness of the global training data, shifting the converged model away from the globally optimal point. The effect is most pronounced for FedCS, whose permanent exclusion of $73\%$ of clients is a direct case of the mechanism. For TiFL and Oort the gaps are below $1$ percentage point. While statistically confirmed, the small magnitude means selection bias is a plausible but not uniquely established explanation.
 
 \begin{figure}[h]
     \centering
@@ -165,14 +178,11 @@ This result is consistent with the \textit{solution bias} described in Power-of-
     \label{fig:bestacc}
 \end{figure}
 
-\begin{figure}[h]
-    \centering
-    \includegraphics[width=1.0\linewidth]{assets/figures/g2_acc_round}
-    \caption{Accuracy against round across heterogeneity on MNLI.}
-    \label{fig:acc_cross}
-\end{figure}
+The cross-heterogeneity comparison shows how the best accuracy gaps depend on the data distribution. Under IID the ordering reverses. TiFL ($0.853$) and Oort ($0.849$) both exceed Random ($0.847$), and FedCS ($0.846$) sits just below, all within $0.7$ percentage points of each other. When all clients hold similar data, biasing selection toward faster clients does not harm the final model. The same reversal appears in round efficiency, as described in Section~\ref{sec:round_eff}.
 
-The cross-heterogeneity comparison shows how the FedCS gap grows with heterogeneity. Its BestAcc deficit relative to Random widens from 0.13 percentage points under IID to 2.15 percentage points at $\alpha = 2$ to 4.27 percentage points at $\alpha = 0.5$. Under IID all four strategies reach a comparable accuracy between $0.845$ and $0.853$, which confirms that the penalty is not inherent to the fixed-$K$ adaptation but is data-dependent. It appears only when the excluded slow clients hold label distributions that differ from the included clients. The most severe case is at $\alpha = 0.5$, where FedCS reaches only $0.792 \pm 0.003$ and never crosses the target. By permanently excluding about 73\% of the pool, FedCS trains on a biased data mixture, and under strong non-IID the global model never sees part of the task. This is a direct case of the solution bias described by Power-of-Choice~\citep{PowerOfChoice}, in which a biased cohort moves the converged solution to a worse model rather than only slowing the path to the same model. Figure~\ref{fig:acc_cross} shows the effect directly, where the FedCS curve at $\alpha = 0.5$ is unstable and stays below the target while the other strategies cross it.
+\textbf{FedCS} has the largest accuracy drop across conditions. Its deficit relative to Random grows from $0.13$ percentage points under IID to $2.15$ at $\alpha = 2$ to $4.27$ at $\alpha = 0.5$. FedCS permanently removes about $73\%$ of clients from training. As clients hold more different data under stronger non-IID, the excluded clients increasingly hold data the model never sees, which pulls the final accuracy down. At $\alpha = 0.5$ FedCS reaches only $0.792 \pm 0.003$ and never crosses the target. Its curve at $\alpha = 0.5$ stays below the target throughout while the other strategies cross it, as Figure~\ref{fig:acc_cross} shows.
+
+\textbf{TiFL} and \textbf{Oort} show smaller deficits. TiFL's gap relative to Random is $0.81$ percentage points at $\alpha = 2$ and narrows to $0.45$ at $\alpha = 0.5$. Oort's gap grows from $0.94$ to $1.52$ points between the same conditions. Both remain well above the target in all non-IID conditions. TiFL rotates through speed tiers across rounds. Oort visits every client at least once early in training. So neither strategy permanently cuts off any part of the client pool, which keeps their accuracy cost much smaller than FedCS's.
 
 
 % ----------------------------------------------------------------
@@ -180,9 +190,9 @@ The cross-heterogeneity comparison shows how the FedCS gap grows with heterogene
 \label{sec:fairness}
 % ----------------------------------------------------------------
 
-Participation fairness measures whether clients are included equitably. Figure~\ref{fig:jfi_round} shows JFI against round at $\alpha = 2$, Table~\ref{tab:mnli_fairness} reports the scalars, and Figure~\ref{fig:sel_histogram} gives the per-client selection-count view behind these values.
+Participation fairness measures whether clients are included fairly. Figure~\ref{fig:jfi_round} shows JFI against round at $\alpha = 2$, Table~\ref{tab:mnli_fairness} reports the scalars, Figure~\ref{fig:sel_histogram} shows how many times each client was selected by $R^*$, and Figure~\ref{fig:exploration} tracks how many distinct clients each strategy has reached over rounds.
 
-Note that none of the three strategies was designed to make participation fair. FedCS and TiFL do not address it, and Oort treats it as an optional setting a developer may tune rather than a default goal. Participation fairness still matters for the long-term health of a federation, as Chapter~\ref{bab:1} explained, so this study measures it as a primary dimension. The results below therefore show how strategies built for efficiency behave on a dimension they were not built for, which is a gap their original evaluations did not examine.
+None of the three strategies was designed to make participation fair. FedCS and TiFL do not address it, and Oort treats it as an optional setting a developer may tune rather than a default goal. Participation fairness still matters for the long-term health of a federation, as Chapter~\ref{bab:1} explained, so this study measures it as a primary dimension. Their original evaluations did not examine this dimension.
 
 \begin{table}[h]
 \centering
@@ -192,7 +202,7 @@ Note that none of the three strategies was designed to make participation fair. 
 \input{assets/tables/mnli_table2_fairness}
 \end{table}
 
-\textbf{Random} grows steadily in JFI, from the start of training to $0.856 \pm 0.008$ at $R^*$ and $0.912 \pm 0.003$ at $R_{\max}$, with a $\Delta$JFI of $0.057$. The growth is the law of large numbers in action. With 30 clients drawn uniformly from 300 each round, the participation counts move toward uniformity over time, but the process is slow and needs many rounds to complete.
+\textbf{Random} grows steadily in JFI, reaching $0.856 \pm 0.008$ at $R^*$ and $0.912 \pm 0.003$ at $R_{\max}$, with a $\Delta$JFI of $0.057$. The exploration curve in Figure~\ref{fig:exploration} shows that Random visits new clients gradually each round, covering nearly the full pool by around round 60. With 30 clients drawn uniformly from 300 each round, any client is expected to be selected about 5 to 6 times by $R^*$. Figure~\ref{fig:sel_histogram} confirms this. Most Random clients land between 2 and 9 selections and almost none are at zero.
 
 \textbf{FedCS} has the most extreme outcome. Its JFI is $0.212 \pm 0.002$ at $R^*$, barely above the minimum, and it does not change at $R_{\max}$. About 73\% of clients, roughly $219$ of $300$, are never selected in any seed. The hard deadline excludes slow clients from the first round and never revisits them, and there is no correction mechanism, so the fairness profile is fixed at profiling time.
 
