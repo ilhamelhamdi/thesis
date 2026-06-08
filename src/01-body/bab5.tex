@@ -45,6 +45,13 @@ Straggler control is the per-round cost component of wall-clock efficiency, and 
 \input{assets/tables/mnli_table1_efficiency}
 \end{table}
 
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=1.0\linewidth]{assets/figures/g1_straggler}
+    \caption{Mean round duration and straggler overhead on MNLI ($\alpha = 2$).}
+    \label{fig:straggler}
+\end{figure}
+
 \textbf{Random} is the reference, with MRD $= 489\,$s and StragOH $= 1.82$. It draws uniformly from all clients, so there is no mechanism that moderates either the average cohort speed or the within-round duration spread.
 
 \textbf{FedCS} gives the most aggressive straggler control. Its MRD drops to $198\,$s, a reduction of about 59\% over Random, and its StragOH falls to $0.61$. The two metrics report two effects of the same deadline mechanism. The MRD reduction reflects that the selected clients are the fastest in absolute terms. The StragOH reduction reflects that the selected clients are also close to each other in speed. Both follow from the deadline, because any client estimated to exceed $T_{\text{round}}$ is excluded.
@@ -53,11 +60,12 @@ Straggler control is the per-round cost component of wall-clock efficiency, and 
 
 \textbf{Oort} lowers both metrics below Random. Its MRD drops to $319\,$s, about 35\% below Random, and its StragOH falls to $1.30$, below Random's $1.82$ ($p = 0.07$, paired $t$-test, $n = 3$). The system penalty explains both. The penalty lowers the score of clients with a longer estimated duration, so the selected clients lean toward the faster ones. This shortens the average round and it also keeps the selected clients closer to each other in speed, so the gap between the slowest client and the average stays smaller than Random sampling. The penalty therefore brings down both the average round cost and the within-round spread.
 
+
 \begin{figure}[h]
     \centering
-    \includegraphics[width=1.0\linewidth]{assets/figures/g1_straggler}
-    \caption{Mean round duration and straggler overhead on MNLI ($\alpha = 2$).}
-    \label{fig:straggler}
+    \includegraphics[width=1.0\linewidth]{assets/figures/g2_straggler}
+    \caption{Straggler metrics across heterogeneity on MNLI.}
+    \label{fig:straggler_cross}
 \end{figure}
 
 The cross-heterogeneity comparison in Figure~\ref{fig:straggler_cross} shows how these metrics move with the data distribution. For both FedCS and Oort, the same mechanism drives the MRD reduction under stronger non-IID. The Dirichlet partition produces more clients with small local datasets, and because computation time grows with sample count, these clients train faster. Both strategies' preference for faster clients therefore increasingly selects from this faster clients, shortening the average round.
@@ -66,14 +74,6 @@ The cross-heterogeneity comparison in Figure~\ref{fig:straggler_cross} shows how
 
 \textbf{TiFL} holds the lowest StragOH in every condition. Its StragOH is $0.37$ under IID, $0.42$ at $\alpha = 2$, and $0.49$ at $\alpha = 0.5$,  rising slightly with heterogeneity. Under stronger non-IID the Dirichlet partition increases within-tier variance in dataset size, which translates into more variable computation times even among clients in the same speed tier, widening the intra-round duration spread. The effect is quite small and TiFL retains the lowest StragOH of all strategies at every level, which confirms that within-tier homogeneity is a structural property of the tiering mechanism rather than an effect of the data distribution. Its MRD stays close to Random across all conditions, between $434\,$s and $476\,$s, because inter-round tier variation averages the per-tier speeds to roughly the pool mean regardless of heterogeneity level.
 
-
-
-\begin{figure}[h]
-    \centering
-    \includegraphics[width=1.0\linewidth]{assets/figures/g2_straggler}
-    \caption{Straggler metrics across heterogeneity on MNLI.}
-    \label{fig:straggler_cross}
-\end{figure}
 
 MRD and StragOH describe the cost of a single round, not the total training time. The total depends on how many rounds each strategy needs, which the next subsection examines, before the two are combined into wall-clock time in Section~\ref{sec:wallclock}.
 
@@ -118,25 +118,26 @@ The pattern that holds across all non-IID conditions is that no non-Random strat
 
 Wall-clock time efficiency combines the round count with the per-round cost into the quantity a practitioner actually waits for. In a synchronous round, the round lasts as long as its slowest selected client, so the wall-clock cost of a round equals the mean cohort duration inflated by the straggler overhead. Summing over the rounds needed to reach the target gives an approximate decomposition, $\text{TTA} \approx \text{RTA} \times \text{MRD} \times (1 + \text{StragOH})$. A strategy is fast in wall-clock time when it keeps this product low through few rounds, a fast average cohort, and a tight within-round spread. Table~\ref{tab:mnli_efficiency} reports all three factors and the resulting TTA at $\alpha = 2$, and Figure~\ref{fig:acc_wallclock} shows accuracy against wall-clock time.
 
-
-\textbf{Random} sits in the middle on every factor and serves as the reference at $9.0\,$h.
-
-\textbf{FedCS} is the fastest in wall-clock time, even though it needs the most rounds. It reaches the target in $3.2\,$h, about $2.9 \times$ faster than Random's $9.0\,$h. Its round count is the worst of all strategies, but its MRD is the lowest of any strategy, and its StragOH, while not the lowest, is well below Random. The per-round saving more than compensates for the extra rounds. This is the clearest case in the benchmark where the wall-clock time ranking and the round ranking disagree. A strategy can be the slowest in round count and still finish first in wall-clock time if each round is cheap enough.
-
-\textbf{TiFL} has a wall-clock advantage that is easy to miss from MRD alone. Its MRD and RTA are both close to Random, so on those two factors it would look identical to the baseline. However, its StragOH is the lowest of any strategy, which roughly halves the per-round wall-clock cost. The result is a TTA of about $5.7\,$h. TiFL finishes before Random in all three seeds, but the size of the advantage varies widely across seeds, from $0.8\,$h to $5.3\,$h, because the tier drawn each round determines each round duration. This instability means the wall-clock advantage is not statistically confirmed ($p = 0.128$, paired $t$-test, $n = 3$).
-
-
-\textbf{Oort} reaches the target in about $7.2\,$h against Random's $9.0\,$h, faster in all three seeds ($p = 0.064$, paired $t$-test, $n = 3$). This holds even though Oort needs more rounds than Random. Its lower mean round duration and its below-Random straggler overhead make each round cheaper. The per-round saving also outweighs the extra rounds, so the total time falls below Random. Oort is the second case in the benchmark where the wall-clock result and the round result point in different directions. Oort is slower than Random in round count and faster in wall-clock time, because the system penalty keeps each round cheap.
-
-
-The cross-heterogeneity comparison in Figure~\ref{fig:tta} shows the wall-clock ordering shifting mostly through FedCS. As the straggler analysis showed, FedCS's MRD drops as $\alpha$ decreases, so its wall-clock advantage over Random widens under stronger non-IID. This advantage carries the caveat returned to in Section~\ref{sec:model_quality}. At $\alpha = 0.5$ FedCS never reaches the target, so its TTA is undefined, and a wall-clock speedup is only meaningful when the target is actually reached.
-
 \begin{figure}[h]
     \centering
     \includegraphics[width=0.9\linewidth]{assets/figures/g1_acc_wallclock}
     \caption{Accuracy against wall-clock time on MNLI ($\alpha = 2$). Dotted lines mark TTA.}
     \label{fig:acc_wallclock}
 \end{figure}
+
+
+\textbf{Random} sits in the middle on every factor and serves as the reference at $9.0\,$h.
+
+\textbf{FedCS} is the fastest in wall-clock time, even though it needs the most rounds. It reaches the target in $3.2\,$h, about $2.9 \times$ faster than Random's $9.0\,$h. Its round count is the worst of all strategies, but its MRD is the lowest of any strategy, and its StragOH, while not the lowest, is well below Random. The per-round saving more than compensates for the extra rounds. This is the clearest case in the benchmark where the wall-clock time ranking and the round ranking disagree. A strategy can be the slowest in round count and still finish first in wall-clock time if each round is cheap enough.
+
+\textbf{TiFL} has a wall-clock advantage that is easy to miss from MRD alone. Its MRD and RTA are both close to Random, so on those two factors it would look identical to the baseline. However, its StragOH is the lowest of any strategy, which roughly halves the per-round wall-clock cost. The result is a TTA of about $5.7\,$h. TiFL finishes before Random in all three seeds, but the size of the advantage varies widely across seeds, from $3.98\,$h to $7.92\,$h, because the tier drawn each round determines each round duration. This instability means the wall-clock advantage is not statistically confirmed ($p = 0.128$, paired $t$-test, $n = 3$).
+
+
+\textbf{Oort} reaches the target in about $7.2\,$h against Random's $9.0\,$h, faster in all three seeds ($p = 0.064$, paired $t$-test, $n = 3$). This holds even though Oort needs more rounds than Random. Its lower mean round duration and its below-Random straggler overhead make each round cheaper. The per-round saving also outweighs the extra rounds, so the total time falls below Random. Oort is the second case in the benchmark where the wall-clock time result and the round to accuracy result point in different directions. Oort is slower than Random in round count and faster in wall-clock time, because the system penalty keeps each round cheap.
+
+
+The cross-heterogeneity comparison in Figure~\ref{fig:tta} shows the wall-clock ordering shifting mostly through FedCS. As the straggler analysis showed, FedCS's MRD drops as $\alpha$ decreases, so its wall-clock advantage over Random widens under stronger non-IID. This advantage carries the caveat returned to in Section~\ref{sec:model_quality}. At $\alpha = 0.5$ FedCS never reaches the target, so its TTA is undefined, and a wall-clock speedup is only meaningful when the target is actually reached.
+
 
 \begin{figure}[h]
     \centering
