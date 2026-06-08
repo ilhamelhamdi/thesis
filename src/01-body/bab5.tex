@@ -202,17 +202,6 @@ None of the three strategies was designed to make participation fair. FedCS and 
 \input{assets/tables/mnli_table2_fairness}
 \end{table}
 
-\textbf{Random} grows steadily in JFI, reaching $0.856 \pm 0.008$ at $R^*$ and $0.912 \pm 0.003$ at $R_{\max}$, with a $\Delta$JFI of $0.057$. The exploration curve in Figure~\ref{fig:exploration} shows that Random visits new clients gradually each round, covering nearly the full client pool by around round 60. With 30 clients drawn uniformly from 300 each round, any client is expected to be selected about 5 to 6 times by $R^*$. Figure~\ref{fig:sel_histogram} confirms this. Most Random clients land between 2 and 9 selections and almost none are at zero.
-
-\textbf{FedCS} has the most extreme outcome. Its JFI is $0.212 \pm 0.002$ at $R^*$ and does not change at $R_{\max}$. About $73\%$ of clients, roughly $219$ of $300$, are never selected in any seed. Figure~\ref{fig:exploration} shows this directly. FedCS's client exploration curve rises to about $27\%$ in the first few rounds and then stays flat for the entire run. Only the clients that pass the speed deadline in round one are ever used again. In Figure~\ref{fig:sel_histogram}, FedCS's cumulative client selection count curve starts at $0.73$ at $x = 0$, marking the $73\%$ who were never selected. The remaining $27\%$ receive all the selections, some accumulating up to $39$ selects by $R^*$.
-
-
-\textbf{Oort} reaches $0.646 \pm 0.053$ at $R^*$, far below Random and confirmed in all three seeds ($p = 0.023$, paired $t$-test, $n = 3$), and $0.715 \pm 0.048$ at $R_{\max}$, still below Random. Oort's curve in Figure~\ref{fig:jfi_round} shows a spike-drop-rise pattern. In the first 12 rounds, JFI rises sharply to around $0.83$, the highest of all four strategies at that point. During this phase, Oort visits new clients each round. Most clients are being selected for the first time, so selection counts are fairly even and JFI goes up (exploration). Figure~\ref{fig:exploration} shows that Oort covers the entire client pool by around round 12. Once every client has been visited, Oort shifts to selecting the clients it rated as most useful based on its utility score (exploitation). The
-selected group narrows quickly. The even spread breaks down, and JFI drops to around $0.60$ by round 20. After that, JFI rises slowly but only partially. The mechanisms behind this slow recovery are discussed in Section~\ref{sec:mechanism}. Figure~\ref{fig:sel_histogram} shows why the JFI stays low. Many clients are visited only once in the early phase and never selected again. A few favorites accumulate many more selections, some up to $17$ times by $R^*$. Oort touches every client but does not include them evenly. Full client pool coverage and fair participation are not the same thing.
-
-\textbf{TiFL} shows a distinctive pattern over time. Its JFI is $0.753 \pm 0.031$ at $R^*$, below Random, but $0.954 \pm 0.005$ at $R_{\max}$, the highest of any strategy, with a $\Delta$JFI of $+0.200$. The exploration curve in Figure~\ref{fig:exploration} shows that TiFL covers the client pool steadily but with wider seed variance than Random. TiFL selects all clients in one round from a single tier, so clients in a tier not chosen early go many rounds without being visited. Each seed selects tiers in a different order, so the rate at which new clients are reached differs across seeds, producing a wider band than Random's. The sharp JFI rise between $R^*$ and $R_{\max}$ visible in Figure~\ref{fig:jfi_round} comes from TiFL's redistribution mechanisms, explained in Section~\ref{sec:mechanism}. Most of this redistribution happens after $R^*$. A practitioner stopping at $R^*$ sees TiFL well below what it eventually reaches.
-
-
 \begin{figure}[htbp]
     \centering
 
@@ -246,7 +235,15 @@ selected group narrows quickly. The even spread breaks down, and JFI drops to ar
     \label{fig:fairness_alpha2}
 \end{figure}
 
-Figure~\ref{fig:jfi_cross} shows the cross-heterogeneity comparison, and the pattern matches these mechanisms. FedCS cuts the same set of clients in every condition, with between $218$ and $220$ clients never selected regardless of the data distribution. TiFL's $\Delta$JFI grows with heterogeneity, from $0.155$ under IID to $0.200$ at $\alpha = 2$ to $0.224$ at $\alpha = 0.5$. Under stronger non-IID the tier signal needs more rounds to stabilize, so the gap between what the mechanism needs and what the training budget provides grows. The never-selected clients count grows in step, from 5 under IID to 14 at $\alpha = 2$ to 24 at $\alpha = 0.5$. Oort's JFI at $R^*$ falls from $0.730$ under IID to $0.646$ at $\alpha = 2$ to $0.558$ at $\alpha = 0.5$. Exploration still covers all clients in every condition, so the never-selected clients count stays at zero, but Oort concentrates its selection more tightly as heterogeneity grows.
+\textbf{Random} grows steadily in JFI, reaching $0.856 \pm 0.008$ at $R^*$ and $0.912 \pm 0.003$ at $R_{\max}$, with a $\Delta$JFI of $0.057$. The exploration curve in Figure~\ref{fig:exploration} shows that Random visits new clients gradually each round, covering nearly the full client pool by around round 60. With 30 clients drawn uniformly from 300 each round, any client is expected to be selected about 5 to 6 times by $R^*$. Figure~\ref{fig:sel_histogram} confirms this. Most Random clients land between 2 and 9 selections and almost none are at zero.
+
+\textbf{FedCS} has the most extreme outcome. Its JFI is $0.212 \pm 0.002$ at $R^*$ and does not change at $R_{\max}$. About $73\%$ of clients, roughly $219$ of $300$, are never selected in any seed. Figure~\ref{fig:exploration} shows this directly. FedCS's client exploration curve rises to about $27\%$ in the first few rounds and then stays flat for the entire run. Only the clients that pass the speed deadline in round one are ever used again. In Figure~\ref{fig:sel_histogram}, FedCS's cumulative client selection count curve starts at $0.73$ at $x = 0$, marking the $73\%$ who were never selected. The remaining $27\%$ receive all the selections, some accumulating up to $39$ selects by $R^*$.
+
+
+\textbf{Oort} reaches $0.646 \pm 0.053$ at $R^*$, far below Random and confirmed in all three seeds ($p = 0.023$, paired $t$-test, $n = 3$), and $0.715 \pm 0.048$ at $R_{\max}$, still below Random. Oort's curve in Figure~\ref{fig:jfi_round} shows a spike-drop-rise pattern. In the first 12 rounds, JFI rises sharply to around $0.83$, the highest of all four strategies at that point. During this phase, Oort visits new clients each round. Most clients are being selected for the first time, so selection counts are fairly even and JFI goes up (exploration). Figure~\ref{fig:exploration} shows that Oort covers the entire client pool by around round 12. Once every client has been visited, Oort shifts to selecting the clients it rated as most useful based on its utility score (exploitation). The
+selected group narrows quickly. The even spread breaks down, and JFI drops to around $0.60$ by round 20. After that, JFI rises slowly but only partially. The mechanisms behind this slow recovery are discussed in Section~\ref{sec:mechanism}. Figure~\ref{fig:sel_histogram} shows why the JFI stays low. Many clients are visited only once in the early phase and never selected again. A few favorites accumulate many more selections, some up to $17$ times by $R^*$. Oort touches every client but does not include them evenly. Full client pool coverage and fair participation are not the same thing.
+
+\textbf{TiFL} shows a distinctive pattern over time. Its JFI is $0.753 \pm 0.031$ at $R^*$, below Random, but $0.954 \pm 0.005$ at $R_{\max}$, the highest of any strategy, with a $\Delta$JFI of $+0.200$. The exploration curve in Figure~\ref{fig:exploration} shows that TiFL covers the client pool steadily but with wider seed variance than Random. TiFL selects all clients in one round from a single tier, so clients in a tier not chosen early go many rounds without being visited. Each seed selects tiers in a different order, so the rate at which new clients are reached differs across seeds, producing a wider band than Random's. The sharp JFI rise between $R^*$ and $R_{\max}$ visible in Figure~\ref{fig:jfi_round} comes from TiFL's redistribution mechanisms, explained in Section~\ref{sec:mechanism}. Most of this redistribution happens after $R^*$. A practitioner stopping at $R^*$ sees TiFL well below what it eventually reaches.
 
 \begin{figure}[h]
     \centering
@@ -255,6 +252,8 @@ Figure~\ref{fig:jfi_cross} shows the cross-heterogeneity comparison, and the pat
     \label{fig:jfi_cross}
 \end{figure}
 
+Figure~\ref{fig:jfi_cross} shows the cross-heterogeneity comparison, and the pattern matches these mechanisms. FedCS cuts the same set of clients in every condition, with between $218$ and $220$ clients never selected regardless of the data distribution. TiFL's $\Delta$JFI grows with heterogeneity, from $0.155$ under IID to $0.200$ at $\alpha = 2$ to $0.224$ at $\alpha = 0.5$. Under stronger non-IID the tier signal needs more rounds to stabilize, so the gap between what the mechanism needs and what the training budget provides grows. The never-selected clients count grows in step, from 5 under IID to 14 at $\alpha = 2$ to 24 at $\alpha = 0.5$. Oort's JFI at $R^*$ falls from $0.730$ under IID to $0.646$ at $\alpha = 2$ to $0.558$ at $\alpha = 0.5$. Exploration still covers all clients in every condition, so the never-selected clients count stays at zero, but Oort concentrates its selection more tightly as heterogeneity grows.
+
 
 % ----------------------------------------------------------------
 \subsection{Summary Across Heterogeneity}
@@ -262,17 +261,6 @@ Figure~\ref{fig:jfi_cross} shows the cross-heterogeneity comparison, and the pat
 % ----------------------------------------------------------------
 
 Tables~\ref{tab:mnli_cross_alpha_eff} and~\ref{tab:mnli_cross_alpha_fair} show the key results across the three conditions. No single strategy is the best on all four dimensions at once.
-
-\textbf{FedCS} has the shortest mean round duration and the fastest wall-clock time, but only in conditions where it reaches the target. It gives the worst fairness and the biggest accuracy drop under non-IID.
-
-\textbf{TiFL} has the lowest straggler overhead in every condition and the highest fairness by $R_{\max}$. But the fairness improvement only happens after the model has already converged, and its wall-clock time varies widely across seeds.
-
-\textbf{Oort} finishes faster than Random in wall-clock time by keeping each round short. But it needs more rounds, reaches a slightly lower accuracy, and gives the second-lowest fairness at $R^*$, above FedCS but below Random and TiFL.
-
-\textbf{Random}, the non-adaptive baseline, reaches the target in the fewest rounds and the highest accuracy in every non-IID condition. It also has the highest fairness at $R^*$ across all conditions.
-
-Under IID the picture changes. All three non-Random strategies reach the target in fewer rounds and less wall-clock time than Random. TiFL and Oort also reach a slightly higher peak accuracy, while FedCS reaches a similar accuracy to Random. The tradeoffs seen under non-IID come from how different the data is across clients, not from the selection mechanisms themselves. A strategy that does better on one dimension tends to do worse on another, and this balance changes with how non-IID the data is.
-
 
 \begin{table}[h]
 \centering
@@ -287,6 +275,16 @@ Under IID the picture changes. All three non-Random strategies reach the target 
 \label{tab:mnli_cross_alpha_fair}
 \input{assets/tables/mnli_table3b_fairness}
 \end{table}
+
+\textbf{FedCS} has the shortest mean round duration and the fastest wall-clock time, but only in conditions where it reaches the target. It gives the worst fairness and the biggest accuracy drop under non-IID.
+
+\textbf{TiFL} has the lowest straggler overhead in every condition and the highest fairness by $R_{\max}$. But the fairness improvement only happens after the model has already converged, and its wall-clock time varies widely across seeds.
+
+\textbf{Oort} finishes faster than Random in wall-clock time by keeping each round short. But it needs more rounds, reaches a slightly lower accuracy, and gives the second-lowest fairness at $R^*$, above FedCS but below Random and TiFL.
+
+\textbf{Random}, the non-adaptive baseline, reaches the target in the fewest rounds and the highest accuracy in every non-IID condition. It also has the highest fairness at $R^*$ across all conditions.
+
+Under IID the picture changes. All three non-Random strategies reach the target in fewer rounds and less wall-clock time than Random. TiFL and Oort also reach a slightly higher peak accuracy, while FedCS reaches a similar accuracy to Random. The tradeoffs seen under non-IID come from how different the data is across clients, not from the selection mechanisms themselves. A strategy that does better on one dimension tends to do worse on another, and this balance changes with how non-IID the data is.
 
 
 % ================================================================
