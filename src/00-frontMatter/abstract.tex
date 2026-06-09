@@ -34,11 +34,45 @@
 
 \vspace*{0.5cm}
 
-\noindent Federated LoRA fine-tuning enables privacy-preserving adaptation of foundation models across distributed data owners. However existing client selection strategies, such as FedCS, TiFL, and Oort, were designed for standard federated learning, which trains from random weights over hundreds to thousands of rounds. Starting from a pre-trained model compresses convergence into tens of rounds, changing the conditions these strategies were built for. This study presents the first systematic benchmark of these three strategies in the Federated LoRA setting, measuring wall-clock time efficiency, round efficiency, model accuracy, and participation fairness on MNLI text classification across three statistical heterogeneity conditions. No single strategy wins on all four dimensions. FedCS achieves the highest wall clock time gain ($2.9\times$ over random), but permanently excludes 73\% of clients and fails to reach target accuracy under strong heterogeneity. TiFL gives the lowest straggler overhead in every condition but its fairness recovery finishes only after convergence. Oort's claimed round efficiency advantage does not appear, and despite visiting every client during early exploration, it concentrates picks on a small group so its fairness falls well below Random. Speed-based mechanisms fixed at profiling time transfer to this setting, while mechanisms that rely on signals built up over training rounds do not. Random selection achieves the best round efficiency and accuracy in all non-IID conditions. \\
+\noindent The choice of deep-learning framework affects training time, hardware
+utilization, and reproducibility, yet most comparisons between frameworks rely on
+microbenchmarks that do not reflect the effort or runtime behaviour of complete,
+implemented models. This study compares JAX, a functional array-computing library
+with just-in-time compilation through XLA, against the original frameworks in
+which three published models were implemented. We select three models, each from a
+different domain, so that the comparison spans a wide range of operations and
+training patterns. The first is an audio anti-spoofing model evaluated on the
+PartialSpoof task, originally written in PyTorch. The second is a Vision
+Transformer for image classification, originally written in TensorFlow and Keras.
+The third is a Transformer-based topic classification model trained on the AG News
+dataset, also originally written in TensorFlow and Keras. For each domain we
+reimplement the original model in JAX and Flax, then align the two implementations
+under a fixed set of conditions, matching the architecture, optimizer,
+learning-rate scheduler, batch size, epoch count, dataset, and data splits in every
+case. All experiments use single-precision arithmetic (fp32) and run on the same
+accelerator, an NVIDIA L4 GPU with 22.5~GB of memory on Google Colab. We evaluate
+task quality with domain-appropriate metrics (classification accuracy, top-1 and
+top-5 accuracy, macro-averaged F1, and Equal Error Rate) and computational
+behaviour with training time, end-to-end throughput, inference latency, processor
+and accelerator utilization, and peak accelerator memory. Across the three domains
+the JAX reimplementations reproduce the task quality of the originals within roughly one to four percentage points, confirming that the reimplementation preserve model behaviour while
+differing in runtime characteristics. Those differences follow JAX's compilation
+and functional execution model, including a one-time compilation cost on the first
+epoch and an approximately two- to threefold increase in end-to-end training
+throughput, alongside higher reported peak memory that is in part an artifact of
+JAX's default preallocation. The evaluation is confined to single-accelerator
+training on one NVIDIA L4 GPU, so it characterises JAX's compilation and execution
+model on the XLA pipeline rather than the multi-device and TPU parallelism in which
+its largest performance advantages appear, which we leave to future work. Within
+that scope, the results indicate that JAX is a viable alternative to PyTorch and
+TensorFlow for single-accelerator model training, with differences that are
+intrinsic to the framework rather than to the task. \\
 
 \vspace*{0.2cm}
 
-\noindent Key words: \\ Federated Learning, LoRA, Client Selection, Straggler Mitigation, Participation Fairness, Mechanism Transfer \\
+\noindent Key words: \\ JAX, PyTorch, TensorFlow, machine learning
+frameworks, high-performance computing, automatic differentiation, XLA, audio
+anti-spoofing, Vision Transformer, text classification \\
 
 \setstretch{1.4}
 \newpage
