@@ -52,7 +52,8 @@ Local epochs $E$             & 1 \\
 Local batch size             & 32 \\
 Local optimiser              & AdamW \\
 Learning-rate schedule       & warmup then cosine decay \\
-Peak learning rate           & $3 \times 10^{-5}$ \\
+Min. learning rate           & $5 \times 10^{-6}$ \\
+Peak learning rate           & $1 \times 10^{-4}$ \\
 Aggregation                  & FedProx ($\mu = 0$), equivalent to FedAvg \\
 Global evaluation            & centralised, on the MNLI validation set \\
 \bottomrule
@@ -116,7 +117,7 @@ Each client is assigned a device profile that specifies its compute speed and it
 
 Timing uses a discrete-event simulation model. Rather than measuring real time on the host machine, the server keeps a simulated clock and advances it by each client's computed duration at the end of each round. This separates the reported time metrics from the speed of the host hardware. It makes runs reproducible and comparable across machines, and it lets a single GPU process all clients in sequence without affecting the reported times. The duration of one round for a client is the sum of a compute part and a communication part.
 
-\paragraph{Computational delay.}
+\subsubsection{Computational Delay}
 The FedScale trace provides a per-device compute latency field derived from the AI Benchmark dataset \citep{AIBenchmark}. The original field uses MobileNet inference latency, which does not represent the cost of a forward and backward pass on a 149M-parameter transformer. To address this, the \texttt{computation} field of each device is resampled from the GPT-2 124M CPU-F column of AI Benchmark, which reflects transformer computation at a comparable parameter scale. Devices with less than 6\,GB of RAM are excluded, since stable LoRA fine-tuning of ModernBERT-base needs at least this much memory. The compute time of client $i$ is then the per-sample latency multiplied by the number of local samples and the number of local epochs. The resulting per-sample compute latency distribution is shown in Figure~\ref{fig:compute_latency_dist}. It is concentrated between 200\,ms and 300\,ms per sample for most devices, and it is right-skewed, with a tail reaching about 1{,}850\,ms for the slowest devices. This skew is what creates the straggler problem in practice. Most clients are fast, but a small fraction take much longer.
 
 \begin{figure}[h]
@@ -126,7 +127,7 @@ The FedScale trace provides a per-device compute latency field derived from the 
     \label{fig:compute_latency_dist}
 \end{figure}
 
-\paragraph{Communication delay.}
+\subsubsection{Communication Delay}
 Network heterogeneity is captured by a single symmetric bandwidth value, in kbps, drawn from the FedScale trace. Only adapter weights are exchanged each round, because the frozen base model is loaded once at the start of training and does not need to be sent again. The per-round communication time for client $i$ is
 \begin{equation}
     t^{\text{comm}}_i = \frac{2 \times 8 \times |W_{\text{adapter}}|}{\beta_i},
