@@ -51,7 +51,8 @@ Communication rounds $R$     & 100 \\
 Local epochs $E$             & 1 \\
 Local batch size             & 32 \\
 Local optimiser              & AdamW \\
-Learning-rate schedule       & warmup then cosine decay \\
+Local Learning-rate schedule & constant \\
+Global Learning-rate schedule & warmup then cosine decay \\
 Min. learning rate           & $5 \times 10^{-6}$ \\
 Peak learning rate           & $1 \times 10^{-4}$ \\
 Aggregation                  & FedProx ($\mu = 0$), equivalent to FedAvg \\

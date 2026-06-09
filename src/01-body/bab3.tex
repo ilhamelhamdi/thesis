@@ -64,6 +64,7 @@ Data heterogeneity is varied across three settings, summarised in Table~\ref{tab
 
 \begin{table}[h]
 \centering
+\footnotesize
 \caption{Experimental configurations and heterogeneity conditions.}
 \label{tab:experiment_config}
 \begin{tabular}{lcccc}
@@ -112,7 +113,7 @@ The metrics are grouped by the four dimensions stated in the research questions.
 
 The primary metric is \textbf{Wall-clock Time-to-Accuracy (TTA)}, defined as the total simulated wall-clock time from the start of training until the target accuracy is first reached. In synchronous federated learning, the duration of a round is dictated by its slowest selected client. Consequently, the wall-clock cost depends on the average client duration and the extra delay induced by stragglers. Two supporting metrics describe these components.
 
-For each round $r$, let $\mathcal{S}_r$ be the set of $K$ selected clients and $D_{r,i}$ the duration of client $i$ in that round. Let $\bar{D}_r = \frac{1}{K} \sum_{i \in \mathcal{S}_r} D_{r,i}$ be the mean duration of the selected cohort in round $r$. \textbf{Mean Cohort Duration (MCD)} is the average of $\bar{D}_r$ over the rounds up to RTA. It measures the level of cohort speed. A lower MCD indicates that the strategy selects a faster cohort on average.
+For each round $r$, let $\mathcal{S}_r$ be the set of $K$ selected clients and $D_{r,i}$ the duration of client $i$ in that round. Let $\bar{D}_r = \frac{1}{K} \sum_{i \in \mathcal{S}_r} D_{r,i}$ be the mean duration of the selected clients in round $r$. \textbf{Mean Client Duration (MCD)} is the average of $\bar{D}_r$ over the rounds up to RTA. It measures the level of selected client duration. A lower MCD indicates that the strategy selects a faster clients on average.
 \begin{equation}
     \text{MCD} = \frac{1}{\text{RTA}} \sum_{r=1}^{\text{RTA}} \bar{D}_r .
     \label{eq:mcd}
@@ -132,7 +133,7 @@ Aggregating the per-round cost over the rounds needed to reach the target yields
     \text{TTA} \approx \text{RTA} \times \text{MCD} \times (1 + \text{StragOH}).
     \label{eq:tta_decomp}
 \end{equation}
-This decomposition is an approximation because the mean of a product differs from the product of means. All three factors are now averaged over the same window up to RTA, so this product-of-means gap is the only source of approximation. Because selection rules apply their policies consistently across rounds, Equation~\ref{eq:tta_decomp} serves as a useful tool to trace variations in TTA back to the round count, the average cohort duration, and the within-round straggler delay.
+This decomposition is an approximation because the mean of a product differs from the product of means. All three factors are now averaged over the same window up to RTA, so this product-of-means gap is the only source of approximation. Because selection rules apply their policies consistently across rounds, Equation~\ref{eq:tta_decomp} serves as a useful tool to trace variations in TTA back to the round count, the average clients duration, and the within-round straggler delay.
 
 % ----------------------------------------------------------------
 \subsection{Round Efficiency}
