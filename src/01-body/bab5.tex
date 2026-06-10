@@ -158,11 +158,11 @@ The cross-heterogeneity comparison in Figure~\ref{fig:tta} shows a consistent wa
 \textbf{Oort} holds its advantage across all conditions, $5.0\,$h under IID, $6.6\,$h at $\alpha = 2$, and $11.8\,$h at $\alpha = 0.5$, all below Random. Its speedup over Random grows from about $1.2\times$ at $\alpha = 2$ to about $2.0\times$ at $\alpha = 0.5$, for the same reason.
 
 % ----------------------------------------------------------------
-\subsection{Final Model Quality}
+\subsection{Peak Model Quality}
 \label{sec:model_quality}
 % ----------------------------------------------------------------
 
-Final model quality is measured by BestAcc, the peak accuracy a strategy reaches at any round within the full training budget. Figure~\ref{fig:bestacc} shows BestAcc across the three conditions.
+Peak model quality is measured by BestAcc, the peak accuracy a strategy reaches at any round within the full training budget. Figure~\ref{fig:bestacc} shows BestAcc across the three conditions.
 
 At $\alpha = 2$, \textbf{Random} reaches the highest BestAcc at $0.853 \pm 0.003$, with \textbf{TiFL} at $0.845 \pm 0.002$ and \textbf{Oort} at $0.844 \pm 0.001$ close behind. \textbf{FedCS} is the lowest at $0.832 \pm 0.005$. The differences are small in absolute terms, but Random's accuracy is above each of the other strategies in all three seeds, and the paired $t$-test confirms each gap (FedCS $p = 0.041$, TiFL $p = 0.045$, Oort $p = 0.029$, $n = 3$).
 
