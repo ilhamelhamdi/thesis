@@ -277,35 +277,41 @@ The system penalty used in Oort is \emph{soft deadline}, which means slow client
 \label{sec:relatedWorks}
 %-----------------------------------------------------------------------------%
 
-Table~\ref{tab:related_works} summarises the works most relevant to this research across two streams: Federated LoRA aggregation methods and client selection strategies in standard FL.
+Table~\ref{tab:related_works} summarizes the works most relevant to this research across two streams: Federated LoRA aggregation methods and client selection strategies in standard FL.
 
-\begin{table}[h]
+\begin{landscape}
+\begin{table}
 \centering
 \caption{Summary of related works and positioning of this study}
 \label{tab:related_works}
-\small
-\begin{tabular}{p{3.5cm}p{2.8cm}p{3.0cm}p{1.5cm}p{3.0cm}}
+\footnotesize
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{p{5.0cm}p{2.8cm}p{3.9cm}p{1.5cm}p{4.8cm}}
 \hline
 \textbf{Work} & \textbf{FL Setting} & \textbf{Selection Criterion} & \textbf{Fairness} & \textbf{Notes} \\
 \hline
 FedAvg \citep{FedAvg} & Standard FL & Random & No & Baseline aggregation \\
-FFA-LoRA \citep{FFALoRA} & Federated LoRA & Random & No & Frozen $A$ matrices \\
-FedSA-LoRA \citep{FedSALoRA} & Federated LoRA & Random & No & Split $A$/$B$ sharing \\
+FFA-LoRA \citep{FFALoRA} & Federated LoRA & Random & No & Aggregation correctness \\
 HetLoRA \citep{HetLoRA} & Federated LoRA & Random & No & Rank heterogeneity \\
-FlexLoRA \citep{FlexLoRA} & Federated LoRA & Random & No & SVD redistribution \\
-LoRaC-GA \citep{LoRaCGA} & Federated LoRA & Count optimisation & No & How many, not which clients to be selected\\
-Adaptive FedLoRA \citep{AdaptiveFedLoRA2025} & Federated LoRA & Probability optimisation & No & Joint bandwidth+rank \\
-FedCS \citep{FedCS} & Standard FL & Resource/deadline & No & Hard deadline filtering \\
-TiFL \citep{TiFL} & Standard FL & Tier-based latency & No & Adaptive tier selection \\
-Oort \citep{Oort} & Standard FL & Statistical+system utility & Optional & MAB exploration \\
+LoRaC-GA \citep{LoRaCGA} & Federated LoRA & Count optimisation & No & How many, not which clients \\
+Adaptive FedLoRA \citep{AdaptiveFedLoRA2025} & Federated LoRA & Probability optimisation & No & Joint bandwidth + rank \\
+\hline
+FedCS \citep{FedCS} & Standard FL & Resource / deadline & No & Method (hard deadline) \\
+TiFL \citep{TiFL} & Standard FL & Tier-based latency & No & Method (tier selection) \\
+Oort \citep{Oort} & Standard FL & Statistical + system utility & Optional & Method (MAB) \\
+MDA \citep{MDA2022} & Standard FL & Availability-aware & No & Evaluates FedCS, TiFL \\
+Sync-FL survey \citep{SyncFLSurvey2021} & Standard FL & --- & No & Taxonomy of strategies \\
 \hline
 \textbf{This study} & \textbf{Federated LoRA} & \textbf{Benchmark (FedCS, TiFL, Oort)} & \textbf{Yes} & \textbf{First systematic benchmark} \\
 \hline
 \end{tabular}
 \end{table}
+\end{landscape}
 
-A consistent finding across Federated LoRA works is that all existing methods adopt random client sampling, treating selection as an already-solved problem. A Federated LoRA survey \citep{FedLoRASurvey2025} taxonomises existing work around aggregation correctness, rank heterogeneity, and initialisation, but does not address selection. FFA-LoRA \citep{FFALoRA} freezes the $A$ matrices and trains only $B$, removing the mathematical inexactness of naively averaging both. FedSA-LoRA \citep{FedSALoRA} treats $A$ as capturing general knowledge and $B$ as capturing client-specific knowledge, sharing only $A$ globally. HetLoRA \citep{HetLoRA} was the first to support heterogeneous ranks across clients using zero-padding for alignment. FlexLoRA \citep{FlexLoRA} refines this with server-side SVD to redistribute rank-compressed weights back to clients. All of these works apply random uniform client sampling throughout.
+Work on Federated LoRA has focused on aggregation and rank, not on client selection. The methods improve how adapters are combined or how rank is shared across clients. FFA-LoRA \citep{FFALoRA} freezes the $A$ matrices and trains only $B$ to remove the inexactness of averaging both. HetLoRA \citep{HetLoRA} supports heterogeneous ranks across clients. A Federated LoRA survey \citep{FedLoRASurvey2025} groups this line of work around aggregation correctness, rank heterogeneity, and initialisation, and does not cover selection. These methods, and others in the same line such as FedSA-LoRA \citep{FedSALoRA} and FlexLoRA \citep{FlexLoRA}, all draw clients by uniform random sampling. Selection is treated as already solved.
 
-Of the work that does address selection under Federated LoRA, none provides a systematic benchmark against established strategies. LoRaC-GA \citep{LoRaCGA} optimises the number of clients per round under a fixed bandwidth budget, not which clients to select. Adaptive Federated LoRA \citep{AdaptiveFedLoRA2025} jointly optimises sampling probabilities, bandwidth allocation, and rank, but does not benchmark against established selection strategies and does not evaluate fairness. An attention-head-pruning approach \citep{AttnHeadPEFT2025} performs selection via loss differentials on T5-small, without fairness considerations.
+A few Federated LoRA works do touch selection, but none benchmarks established strategies. LoRaC-GA \citep{LoRaCGA} optimises how many clients to select per round under a bandwidth budget, not which clients. Adaptive Federated LoRA \citep{AdaptiveFedLoRA2025} jointly optimises sampling probabilities, bandwidth, and rank, without comparing against established selection strategies and without evaluating fairness. An attention-head-pruning approach \citep{AttnHeadPEFT2025} selects via loss differentials on T5-small, also without fairness.
 
-FedCS, TiFL, and Oort were each developed and evaluated in standard FL with full model updates, where communication cost scales with model size. In the Federated LoRA setting, the pre-trained initialisation leads to much faster convergence and shifts the cost structure, potentially changing which selection mechanisms remain effective. No existing work examines whether the mechanisms of FedCS, TiFL, or Oort transfer to this changed setting. No existing work evaluates participation fairness as an independent criterion in the Federated LoRA context. This study addresses both gaps through a systematic benchmark of these three strategies under Federated LoRA.
+Comparative evaluation of selection strategies has instead been done in standard FL. The survey of synchronous FL \citep{SyncFLSurvey2021} groups FedCS, TiFL, and Oort by whether they act on system utility, statistical utility, or both, which is the same axis this study uses. MDA \citep{MDA2022} evaluates FedCS and TiFL under client-availability heterogeneity and reports that FedCS, by excluding many clients for speed, can lower accuracy under non-IID data. These evaluations are confined to standard FL with full model updates, and none measures participation fairness as a primary criterion.
+
+FedCS, TiFL, and Oort were developed and evaluated in standard FL, where training runs for hundreds to thousands of rounds from a random start. Under Federated LoRA, the pre-trained initialisation leads to much faster convergence, so the model reaches a useful accuracy in far fewer rounds. This shorter training window may change which selection mechanisms remain effective, since some mechanisms need many rounds to act. No existing work examines whether the mechanisms of FedCS, TiFL, or Oort transfer to this setting. No existing work evaluates participation fairness as a primary criterion under Federated LoRA. This study addresses both gaps by benchmarking these three strategies under Federated LoRA and characterising which of their mechanisms transfer.
