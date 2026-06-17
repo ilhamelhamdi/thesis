@@ -116,13 +116,47 @@ These three algorithms, FedCS, TiFL, and Oort, represent the three canonical par
 
 \subsubsection{FedCS}
 
-\textbf{FedCS} \citep{FedCS} was among the first to formulate client selection as an explicit optimization problem. Operating in a Mobile Edge Computing (MEC) environment, FedCS formulates client selection as maximizing the number of selected clients $|\mathbb{S}|$ subject to a round deadline $T_{\text{round}}$:
+\textbf{FedCS} \citep{FedCS} was among the first to formulate client selection as an explicit optimisation problem. It keeps the standard federated learning round of Figure~\ref{fig:fl_architecture_workflow} and inserts one extra phase, a \emph{Resource Request}, before client selection. In this phase the server asks a random fraction $C \in (0,1]$ of the available clients to report their resource information, namely their compute capacity, communication speed, and local data size. The server then selects only the clients that can finish the round within a fixed deadline $T_{\text{round}}$. Every other step is unchanged. The full procedure is given in Algorithm~\ref{alg:fedcs_protocol}.
+
+\begin{algorithm}[h]
+\caption{FedCS: End-to-End Protocol -- Protocol 2 in \citep{FedCS}}
+\label{alg:fedcs_protocol}
+\begin{algorithmic}[1]
+\State \textbf{Initialization.} The server initialises the global model.
+\State \textbf{Resource Request.} The server asks a random fraction $C$ of clients to report their compute capacity, communication speed, and local data size.
+\State \textbf{Client Selection.} Using the reported information, the server selects the clients that can complete the round within the deadline $T_{\text{round}}$ (Algorithm~\ref{alg:fedcs}).
+\State \textbf{Distribution.} The server sends the global model to the selected clients.
+\State \textbf{Local Training.} Each selected client trains the model on its local data.
+\State \textbf{Upload.} The selected clients upload their updated models to the server, one after another in the selected order.
+\State \textbf{Aggregation.} The server averages the uploaded models into the next global model.
+\State \textbf{Next Round.} Steps 2 to 7 repeat until the model reaches a target performance or the final deadline $T_{\text{final}}$ is reached.
+\end{algorithmic}
+\end{algorithm}
+
+The goal of the Client Selection step is to accept as many client updates as possible within the deadline. FedCS formulates this as maximising the number of selected clients $|\mathbb{S}|$ subject to the round deadline.
 \[
     \max_{\mathbb{S}} \; |\mathbb{S}| \quad \text{s.t.} \quad
     T_{\text{round}} \geq T_{\text{cs}} + T^d_{\mathbb{S}} + \Theta_{|\mathbb{S}|} + T_{\text{agg}}
 \]
-where $T_{\text{cs}}$ is client selection time, $T^d_{\mathbb{S}}$ is distribution time, $\Theta_{|\mathbb{S}|}$ is update (local training) and upload time, and $T_{\text{agg}}$ is aggregation time. Its greedy algorithm iteratively adds the client consuming the least additional time until the deadline would be exceeded. This is summarized in Algorithm~\ref{alg:fedcs}.
 
+In this constraint, $\mathbb{S} = [k_1, k_2, \dots, k_{|\mathbb{S}|}]$ is the ordered list of selected clients, drawn from the candidate pool $\mathbb{K}'$ that responded to the resource request. The order matters because clients upload one at a time. The term $T_{\text{cs}}$ is the time the server needs for selection and $T_{\text{agg}}$ is the time it needs for aggregation. The term $T^d_{\mathbb{S}}$ is the time to distribute the model to the selected clients. For each client $k$, $t^{\text{UD}}_k$ is its local training (update) time and $t^{\text{UL}}_k$ is its upload time. The term $\Theta_i$ is the estimated elapsed time of the training-and-upload phase once the first $i$ selected clients have finished, defined below.
+\[
+    \Theta_i :=
+    \begin{cases}
+        0 & \text{if } i = 0 \\
+        T^{\text{UD}}_i + T^{\text{UL}}_i & \text{otherwise}
+    \end{cases}
+\]
+\[
+    T^{\text{UD}}_i = \sum_{j=1}^{i} \max\{0,\; t^{\text{UD}}_{k_j} - \Theta_{j-1}\}
+\]
+\[
+    T^{\text{UL}}_i = \sum_{j=1}^{i} t^{\text{UL}}_{k_j}
+\]
+
+Uploads run one after another, so the upload term $T^{\text{UL}}_i$ is the sum of all upload times. A client can train while earlier clients are still uploading. Its training time therefore adds extra delay only when it finishes later than the running schedule, which is what the term $\max\{0,\; t^{\text{UD}}_{k_j} - \Theta_{j-1}\}$ captures. A selection is feasible only when its total estimated time stays within $T_{\text{round}}$.
+
+Solving this maximisation exactly is hard because the order of $\mathbb{S}$ changes the elapsed time. FedCS uses a greedy heuristic, shown in Algorithm~\ref{alg:fedcs}. It repeatedly adds the client that costs the least additional time, and keeps that client only while the running total stays below the deadline $T_{\text{round}}$.
 
 \begin{algorithm}[h]
 \caption{FedCS: Greedy Client Selection -- Algorithm 3 in \citep{FedCS}}
@@ -144,11 +178,10 @@ where $T_{\text{cs}}$ is client selection time, $T^d_{\mathbb{S}}$ is distributi
 \end{algorithmic}
 \end{algorithm}
 
-
 \textbf{Mechanisms under evaluation:} 
 \begin{itemize}
     \item (\textbf{M1}) FedCS's hard deadline exclusion eliminates straggler impact. Any client that cannot complete within $T_{\text{round}}$ is excluded, so the round is bounded by the deadline.
-    \item (\textbf{M2}) Maximizing $|\mathbb{S}|$ under a time budget maximizes data coverage, which the authors argue leads to better model quality than selecting fewer clients. 
+    \item (\textbf{M2}) Maximising $|\mathbb{S}|$ under a time budget maximises data coverage, which the authors argue leads to better model quality than selecting fewer clients. 
 \end{itemize}
 
 Note that because this study fixes $K$ to hold the per-round communication budget constant (Section~\ref{sec:fl_protocol}), claim M2 (count maximisation improves data coverage) is disabled and is out of scope for this experiment. This experiment only evaluate FedCS on its M1 (deadline-based straggler exclusion) mechanism, which the fixed-$K$ adaptation preserves.
