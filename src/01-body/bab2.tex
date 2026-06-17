@@ -188,7 +188,48 @@ Note that because this study fixes $K$ to hold the per-round communication budge
 
 \subsubsection{TiFL}
 
-\textbf{TiFL} \citep{TiFL} takes a tier-based approach. It first profiles all clients by their training latency and groups them into $m$ tiers. In each round, the scheduler selects exactly one tier and then randomly samples $K$ clients from that tier. By keeping selected clients in each round homogeneous in speed, TiFL reduces waiting duration of straggler within each round.
+\textbf{TiFL} \citep{TiFL} takes a tier-based approach. It keeps the standard federated learning round of Figure~\ref{fig:fl_architecture_workflow} and makes two changes. Before training begins, it adds a one-time \emph{Profiling and Tiering} phase that measures each client's training latency and groups the clients into $m$ tiers of similar speed. During training, it replaces random client selection with tier-based selection, where the scheduler picks one tier each round and randomly samples $K$ clients from that tier. By keeping the selected clients in each round homogeneous in speed, TiFL reduces the within-round waiting caused by stragglers. The full lifecycle is given in Algorithm~\ref{alg:tifl_protocol}.
+
+\begin{algorithm}[h]
+\caption{TiFL: End-to-End Protocol -- compiled from Sections 4.1 to 4.4 in \citep{TiFL}}
+\label{alg:tifl_protocol}
+\begin{algorithmic}[1]
+\State \textbf{Initialization.} The server initialises the global model.
+\State \textbf{Profiling and Tiering.} The server profiles every client by its training latency and groups the clients into $m$ tiers of similar speed (Algorithm~\ref{alg:tifl_profiling}).
+\State \textbf{Client Selection.} The scheduler picks one tier and randomly samples $K$ clients from it (Algorithm~\ref{alg:tifl}).
+\State \textbf{Distribution.} The server sends the global model to the selected clients.
+\State \textbf{Local Training.} Each selected client trains the model on its local data.
+\State \textbf{Upload.} The selected clients upload their updated models to the server.
+\State \textbf{Aggregation.} The server averages the uploaded models by a sample-weighted average into the next global model.
+\State \textbf{Per-Tier Evaluation.} The server evaluates the new model on each tier and records per-tier accuracy, which guides the next tier selection.
+\State \textbf{Next Round.} Steps 3 to 8 repeat until the model reaches a target performance or the round budget is reached. The Profiling and Tiering phase can be repeated later if client speeds drift over time.
+\end{algorithmic}
+\end{algorithm}
+
+The Profiling and Tiering phase runs once before the first training round. Every client is asked to train on its local data for a small number of profiling rounds $R_{\text{prof}}$, and the server records how long each client takes. A client that does not respond within a timeout $T_{\max}$ has that round counted as $T_{\max}$, and a client that never responds within the whole phase is dropped. The server then collects the accumulated latencies into a histogram and splits it into $m$ groups, where each group becomes one tier. The original work describes this procedure in prose. Algorithm~\ref{alg:tifl_profiling} restates it as explicit steps for clarity.
+
+\begin{algorithm}[h]
+\caption{TiFL: Profiling and Tiering -- formalised from Section 4.2 in \citep{TiFL}}
+\label{alg:tifl_profiling}
+\begin{algorithmic}[1]
+\Require Client pool of size $N$, profiling rounds $R_{\text{prof}}$, timeout $T_{\max}$, tier count $m$
+\State $L_i \leftarrow 0$ for every client $i$
+\For{$r = 1$ \textbf{to} $R_{\text{prof}}$}
+    \State The server asks every client to train on its local data and waits up to $T_{\max}$
+    \For{each client $i$}
+        \If{client $i$ responds within $T_{\max}$}
+            \State $L_i \leftarrow L_i + (\text{measured training time of client } i)$
+        \Else
+            \State $L_i \leftarrow L_i + T_{\max}$
+        \EndIf
+    \EndFor
+\EndFor
+\State Mark every client with $L_i \geq R_{\text{prof}} \cdot T_{\max}$ as a dropout and exclude it
+\State Build a histogram of the remaining $L_i$ values and split it into $m$ equal groups
+\State Form one tier from each group and record the average latency of each tier
+\State \Return the $m$ tiers and their average latencies
+\end{algorithmic}
+\end{algorithm}
 
 TiFL's key contribution is the adaptive tier selection algorithm (Algorithm~\ref{alg:tifl}), which adjusts tier selection probabilities based on per-tier accuracy. Tiers with lower accuracy receive higher selection probability, correcting distributional bias over time. A credits mechanism limits how many times slower tiers can be selected, enforcing a soft upper bound on total training time.
 
@@ -196,27 +237,27 @@ TiFL's key contribution is the adaptive tier selection algorithm (Algorithm~\ref
 \caption{TiFL: Adaptive Tier Selection -- Algorithm 2 in \citep{TiFL}}
 \label{alg:tifl}
 \begin{algorithmic}[1]
-\Require $Credits_t$: credits of Tier $t$, $I$: interval of changing probabilities, $\textit{TestData}_t$: evaluation dataset of tier $t$, $A^r_t$: test accuracy of tier $t$ at round $r$, $\tau$: set of Tiers
-\State \textbf{Aggregator:} initialize weight $w_0$, $\mathit{currentTier} = 1$, $\textit{TestData}_t$, $\mathit{Credits}_t$, equal probability $\frac{1}{T}$, for each tier $t$
-\For{each round $r = 0$ \textbf{to} $N - 1$}
+\Require $Credits_t$: credits of Tier $t$, $I$: interval of changing probabilities, $\textit{TestData}_t$: evaluation dataset of tier $t$, $A^r_t$: test accuracy of tier $t$ at round $r$, $\tau$: set of $m$ tiers
+\State \textbf{Server:} initialize weight $w_0$, $\mathit{currentTier} = 1$, $\textit{TestData}_t$, $\mathit{Credits}_t$, equal probability $\frac{1}{m}$, for each tier $t$
+\For{each round $r = 0$ \textbf{to} $R - 1$}
     \If{$r\%I == 0$ \textbf{and} $r \geq I$}
         \If{$A^r_{\mathit{currentTier}} \leq A^{r-I}_{\mathit{currentTier}}$}
-            \State $\mathit{NewProbs} = \mathit{ChangeProbs}(A^r_1, A^r_2 \ldots A^r_T)$
+            \State $\mathit{NewProbs} = \mathit{ChangeProbs}(A^r_1, A^r_2 \ldots A^r_m)$
         \EndIf
     \EndIf
     \While{\textit{True}}
-        \State $\mathit{currentTier} = $ (select one tier from $T$ tiers with $\mathit{NewProbs}$)
+        \State $\mathit{currentTier} = $ (select one tier from $m$ tiers with $\mathit{NewProbs}$)
         \If{$\mathit{Credits}_{\mathit{currentTier}} > 0$}
             \State $\mathit{Credits}_{\mathit{currentTier}} = \mathit{Credits}_{\mathit{currentTier}} - 1$
             \State \textbf{break}
         \EndIf
     \EndWhile
-    \State $C_r = $ (random set of $|C|$ clients from $\mathit{currentTier}$)
-    \For{each client $c \in C_r$ \textbf{in parallel}}
+    \State $S_r = $ (random set of $K$ clients from $\mathit{currentTier}$)
+    \For{each client $c \in S_r$ \textbf{in parallel}}
         \State $w^c_r = \mathit{TrainClient}(c)$
         \State $s_c = $ (training size of $c$)
     \EndFor
-    \State $w_r = \sum_{c=1}^{|C|} w^c_{r+1} * \dfrac{s_c}{\sum_{c=1}^{|C|} s_c}$
+    \State $w_r = \sum_{c=1}^{K} w^c_{r+1} * \dfrac{s_c}{\sum_{c=1}^{K} s_c}$
     \For{each $t$ in $\tau$}
         \State $A^r_t = \mathit{Eval}(w_r, \mathit{TestData}_t)$
     \EndFor
