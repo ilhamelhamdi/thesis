@@ -283,7 +283,7 @@ TiFL's key contribution is the adaptive tier selection algorithm (Algorithm~\ref
 
 \subsubsection{Oort}
 
-\textbf{Oort} \citep{Oort} is the first to jointly model statistical and system heterogeneity. It defines client utility as the product of a statistical component (aggregated training loss over local samples) and a system penalty that discounts clients whose observed round time $D(i)$ exceeds a preferred duration $T$:
+\textbf{Oort} \citep{Oort} is the first to jointly model statistical and system heterogeneity. Unlike FedCS and TiFL, it makes no structural change to the federated learning round of Figure~\ref{fig:fl_architecture_workflow}. It keeps every step and only replaces the Client Selection step with a utility-guided selector. It also adds no profiling phase. Instead it learns each client's utility online from the training loss and the round duration that the local training and upload steps already produce. Oort defines client utility as the product of a statistical component (aggregated training loss over local samples) and a system penalty that discounts clients whose observed round time $D(i)$ exceeds a preferred duration $T$:
 \[
     \text{Util}(i) = \underbrace{|B_i| \sqrt{\frac{1}{|B_i|}
     \sum_{k \in B_i} \text{Loss}(k)^2}}_{\text{statistical utility}} \times
