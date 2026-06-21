@@ -186,6 +186,8 @@ The multipliers are set by a coefficient of variation, with $\mathrm{CV}_{\text{
 
 The realised duration after noise is the value that advances the simulated clock and that the duration metrics are computed from. The resource-aware strategies, FedCS and TiFL, schedule on the deterministic estimate from the profile, because the realised value is not known until the client has finished. This matches how a real server would plan from historical profiling. Oort updates each client's system utility from the realised duration observed in the round the client last took part in.
 
+It is worth being clear about what this setup does and does not represent. In this simulation, every client's duration comes from a pre-assigned device profile, so the server effectively has perfect knowledge of how long each client will take. The log-normal noise added above models how a client's own execution time varies from round to round, for example from thermal throttling or background load. It does not model the cost or error of profiling itself. In a real deployment, none of this information is known in advance. A strategy has to pay to learn it, through resource reports as in FedCS, a one-time profiling phase as in TiFL, or per-round observation as in Oort. What it learns can also be stale, noisy, or incomplete, as discussed in Section~\ref{sec:profiling_mechanisms}. The simulation therefore isolates how well a selection rule uses timing information from the separate question of how costly or reliable that information is to obtain in practice.
+
 
 %-----------------------------------------------------------------------------%
 \section{Strategy Implementation}
@@ -255,7 +257,7 @@ The adaptation is the fixed-$K$ cap. As set out in Section~\ref{sec:fl_protocol}
 \label{sec:tifl_impl}
 % ----------------------------------------------------------------
 
-TiFL \citep{TiFL} groups clients into $m$ tiers by response latency, selects one tier per round, and draws $K$ clients uniformly from that tier. The tier selection probability is adjusted periodically from per-tier model performance, shifting probability mass toward tiers where the model performs worse. This implementation uses $m = 6$ tiers, three offline profiling rounds before the tiers are formed, and a probability update every $I=5$ rounds.
+TiFL \citep{TiFL} groups clients into $m$ tiers by response latency, selects one tier per round, and draws $K$ clients uniformly from that tier. The tier selection probability is adjusted periodically from per-tier model performance, shifting probability mass toward tiers where the model performs worse. This implementation uses $m = 6$ tiers, $R_{\text{prof}} = 3$ offline profiling rounds before the tiers are formed, and a probability update every $I=5$ rounds. The symbol $R_{\text{prof}}$ follows the notation used in Chapter~\ref{bab:2}.
 
 The adaptation is the loss-based tier signal. The original TiFL uses per-tier accuracy computed on tier-specific validation data to find underperforming tiers. This needs a validation split whose distribution matches each tier's training distribution. MNLI provides only a single global validation set. Applying a separate Dirichlet partition to the validation set would produce tier-specific subsets that are statistically independent of the matching training partitions, because both would be drawn independently. Such subsets would not reflect the actual distribution of any tier and would not give a meaningful accuracy signal for tier rebalancing.
 
