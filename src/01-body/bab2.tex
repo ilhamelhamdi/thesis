@@ -30,7 +30,12 @@ Standard FL solves the following global objective.
     F_k(w) = \frac{1}{n_k} \sum_{\xi \in \mathcal{D}_k} \ell(w;\, \xi)
     \label{eq:fedavg_obj}
 \end{equation}
-where $N$ is the number of clients, $n_k = |\mathcal{D}_k|$ is the local dataset size, $n = \sum_k n_k$, and $\ell(w;\xi)$ is the per-sample loss. FedAvg approximates this by iterating over communication rounds. At each round, the server sends the current global $w$ to the selected clients, each client updates $w$ locally for $E$ epochs via SGD on its own $\mathcal{D}_k$, and the server aggregates the returned updates by weighted average.
+where $N$ is the number of clients, $n_k = |\mathcal{D}_k|$ is the local dataset size, $n = \sum_k n_k$, and $\ell(w;\xi)$ is the per-sample loss. FedAvg approximates this by iterating over communication rounds. At round $r$, the server sends the current global weights $w^{(r)}$ to the set of $K$ selected clients $\mathbb{S}_r$. Each client $k \in \mathbb{S}_r$ updates $w^{(r)}$ locally for $E$ epochs via SGD on its own $\mathcal{D}_k$, producing local weights $w_k^{(r)}$, and uploads them back to the server. This is Step~4 and Step~5 of Figure~\ref{fig:fl_architecture_workflow}. Once every selected client has uploaded its local weights, the server closes round $r$ by aggregating them into the next global model (Step~6), as a sample-weighted average.
+\begin{equation}
+    w^{(r+1)} = \sum_{k \in \mathbb{S}_r} \frac{n_k}{\sum_{j \in \mathbb{S}_r} n_j}\, w_k^{(r)}
+    \label{eq:fedavg_update}
+\end{equation}
+Each selected client's contribution is weighted by how much local data it holds, relative to the other selected clients in that round. A client with more local samples pulls the global model more strongly towards its own local update.
 
 Two forms of heterogeneity are inherent in large-scale FL deployments and are the primary challenge of client selection research \citep{kairouz2021advancesopenproblemsfederated}. \textit{System heterogeneity} refers to variation in clients' hardware capability, memory, network bandwidth, and real-time availability. In a cross-device setting, the client population may span data-centre servers, consumer laptops, and low-end mobile devices, with compute latency and bandwidth differing by orders of magnitude. In synchronous FL, the server must wait for every selected client before aggregating, so the round's wall-clock time is determined by the slowest selected client. This is the \textbf{straggler problem}, and it is the primary efficiency bottleneck under system heterogeneity. \textit{Statistical heterogeneity} refers to variation in local data distributions across clients. Each client's data reflects its own usage patterns and context: label distributions, feature distributions, and dataset sizes can all differ significantly. This violates the IID assumption and causes gradient directions to diverge across clients (client drift), which slows convergence and can degrade final model performance \citep{FedProx, seo2025understandingfederatedlearningiid}. In practice, both forms of heterogeneity may co-exist, meaning the same clients that have unusual data distributions may also have unusual hardware profiles.
 
@@ -82,7 +87,7 @@ Since $r \ll \min(d, k)$, the trainable parameter count per adapted layer reduce
     \label{fig:fed_lora_architecture_workflow}
 \end{figure}
 
-Federated fine-tuning with LoRA (Federated LoRA) follows the same synchronous round structure as standard FL but differs fundamentally in what is exchanged, as illustrated in Figure~\ref{fig:fed_lora_architecture_workflow}. The server holds the current global LoRA adapter $(A^{(t)}, B^{(t)})$ alongside the frozen base model $W_0$ (Step~1) and selects a subset of clients (Step~2). Only the adapter $(A^{(t)}, B^{(t)})$ is distributed to each selected client (Step~3); the base model $W_0$ is pre-loaded on every device and is never retransmitted. Each client merges the received adapter with its locally stored $W_0$ and fine-tunes on its private data (Step~4). Each client then uploads its trained adapter $(A_i^{(t)}, B_i^{(t)})$ to the server (Step~5). The server aggregates the returned adapters into an updated global adapter $(A^{(t+1)}, B^{(t+1)})$ (Step~6). The updated adapter is broadcast to the next selected clients in the following round (Step~7). 
+Federated fine-tuning with LoRA (Federated LoRA) follows the same synchronous round structure as standard FL but differs fundamentally in what is exchanged, as illustrated in Figure~\ref{fig:fed_lora_architecture_workflow}. The server holds the current global LoRA adapter $(A^{(t)}, B^{(t)})$ alongside the frozen base model $W_0$ (Step~1) and selects a subset of clients (Step~2). Only the adapter $(A^{(t)}, B^{(t)})$ is distributed to each selected client (Step~3); the base model $W_0$ is pre-loaded on every device and is never retransmitted. Each client merges the received adapter with its locally stored $W_0$ and fine-tunes on its private data (Step~4). Each client then uploads its trained adapter $(A_i^{(t)}, B_i^{(t)})$ to the server (Step~5). The server aggregates the returned adapters into an updated global adapter $(A^{(t+1)}, B^{(t+1)})$ (Step~6). The updated adapter is broadcast to the next selected clients in the following round (Step~7). Because only the low-rank adapters are communicated each round, the per-round payload is substantially smaller than in full-model federated training, which is advantageous in cross-device settings with constrained network bandwidth.
 
 The global objective of Federated LoRA over the adapter parameters is as follows.
 \begin{equation}
@@ -93,7 +98,17 @@ The global objective of Federated LoRA over the adapter parameters is as follows
     \label{eq:fedlora_obj}
 \end{equation}
 
-where $W_0 \in \mathbb{R}^{d \times k}$ is fixed and only $A \in \mathbb{R}^{r\times k}$, $B \in \mathbb{R}^{d \times r}$ are updated. Because only the low-rank adapters are communicated each round, the per-round payload is substantially smaller than in full-model federated training, which is advantageous in cross-device settings with constrained network bandwidth.
+where $W_0 \in \mathbb{R}^{d \times k}$ is fixed and only $A \in \mathbb{R}^{r\times k}$, $B \in \mathbb{R}^{d \times r}$ are updated. Each selected client $k \in \mathbb{S}_r$ trains its own copy of the adapter locally, producing $A_k^{(r)}$ and $B_k^{(r)}$, and uploads both matrices back to the server. The server closes round $r$ by aggregating the two matrices separately, each by the same sample-weighted average used in standard FedAvg.
+\begin{equation}
+    A^{(r+1)} = \sum_{k \in \mathbb{S}_r} \frac{n_k}{\sum_{j \in \mathbb{S}_r} n_j}\, A_k^{(r)},
+    \qquad
+    B^{(r+1)} = \sum_{k \in \mathbb{S}_r} \frac{n_k}{\sum_{j \in \mathbb{S}_r} n_j}\, B_k^{(r)}
+    \label{eq:fedlora_update}
+\end{equation}
+The server then distributes the updated $(A^{(r+1)}, B^{(r+1)})$ to the next selected clients. The frozen base weight $W_0$ is never modified or transmitted after initialisation. For the next forward pass, the two averaged matrices are multiplied together as usual, giving $W_0 + B^{(r+1)} A^{(r+1)}$.
+
+This naive averaging treats $A$ and $B$ as two independent objects to average, which is not the same as averaging the product $BA$ directly. In general $\overline{B}\,\overline{A} \neq \overline{BA}$, so this aggregation rule is not an exact average of the clients' local updates \citep{FedExLoRA}. This study still uses naive averaging, since the scope of this study is the client selection stage, not the aggregation rule. Naive averaging is also the most common choice among the Federated LoRA aggregation methods reviewed later in this chapter, several of which exist specifically to correct this inexactness \citep{FFALoRA, FedSALoRA}.
+
 
 
 %-----------------------------------------------------------------------------%
