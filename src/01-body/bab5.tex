@@ -358,6 +358,8 @@ One explanation does not cover every finding. Oort's missing round advantage is 
 \label{sec:rq_summary}
 % ================================================================
 
+Each dimension below is read through the metric defined in Section~\ref{sec:eval_metrics} and mapped in Table~\ref{tab:dimension_metric_map}: accuracy through BestAcc, efficiency through TTA and RTA, straggler mitigation through StragOH and MCD, and fairness through JFI.
+
 \textbf{RQ1.} No strategy outperforms Random on all four dimensions. Each strategy trades strong performance on one or two dimensions for weaker performance on the others. FedCS reaches the target about $2.8$ times faster in wall-clock time than Random by cutting the mean client duration, but it permanently excludes about 75\% of clients, gives the lowest fairness, needs the most rounds, and reaches the lowest accuracy under high non-IID. TiFL gives the tightest straggler control in every condition and recovers the highest fairness, but only after reaching the maximum round budget, and its wall-clock time varies across seeds. Oort is faster than Random in wall-clock time and keeps the per-round cost below Random, but it needs more rounds than Random, reaches a slightly lower accuracy, and gives the second-lowest fairness, below Random in all three seeds. It selects every client in this 300-client pool at least once, yet concentrates its repeated selections, and its claimed round-efficiency advantage does not appear. Random, the non-adaptive baseline, reaches the target in the fewest rounds and the highest accuracy in every non-IID condition. The detailed figures are in Tables~\ref{tab:mnli_efficiency}, \ref{tab:mnli_fairness}, \ref{tab:mnli_cross_alpha_eff}, and~\ref{tab:mnli_cross_alpha_fair}.
 
 

@@ -106,6 +106,24 @@ System-cost metrics are averaged over the rounds up to RTA. Participation fairne
 
 The metrics are grouped by the four dimensions stated in the research questions. Each dimension features a primary metric, with supporting metrics provided to contextualize the primary results. Table~\ref{tab:metric_checkpoints} summarizes the reference point at which each metric is read.
 
+The title and scope of this study name four evaluation dimensions: accuracy, efficiency, straggler mitigation, and fairness. Table~\ref{tab:dimension_metric_map} maps each of these to the metric that quantifies it. Two of the four map to a single primary metric. Accuracy is read from BestAcc, and fairness is read from JFI. Efficiency has two facets. Wall-clock efficiency is read from TTA and round efficiency is read from RTA. Straggler mitigation is read from StragOH and MCD. These same two metrics also decompose TTA in Equation~\ref{eq:tta_decomp}, so straggler mitigation is reported both on its own and as a component of wall-clock efficiency. Each metric is defined in the subsection that follows.
+
+\begin{table}[h]
+\centering
+\caption{Evaluation dimensions and their corresponding metrics.}
+\label{tab:dimension_metric_map}
+\begin{tabular}{lll}
+\toprule
+Dimension & Primary metric & Supporting metric(s) \\
+\midrule
+Accuracy & BestAcc & --- \\
+Efficiency & TTA (wall-clock), RTA (round) & MCD \\
+Straggler mitigation & StragOH & MCD \\
+Fairness & JFI at RTA & JFI at $R_{\max}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 % ----------------------------------------------------------------
 \subsection{Wall-Clock Efficiency}
 \label{sec:metric_wallclock}
