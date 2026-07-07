@@ -37,7 +37,7 @@
 % Sampul Laporan
 %
 \include{_internals/sampul}
-\ifodd\thechapterpagecount\forceclearchapter\fi
+% \ifodd\thechapterpagecount\forceclearchapter\fi
 
 
 %
@@ -53,7 +53,7 @@
 	\addtocontents{toc}{\protect\addvspace{-1em}}
 	\addChapter{Halaman Judul}
 	\include{_internals/judul_dalam}
-	\ifodd\thechapterpagecount\forceclearchapter\thispagestyle{onlypage}\fi
+	% \ifodd\thechapterpagecount\forceclearchapter\thispagestyle{onlypage}\fi
 }
 
 
@@ -65,7 +65,7 @@
 	\addtocontents{toc}{\protect\addvspace{-1em}}
     \addChapter{Halaman Orisinalitas}
 	\include{src/00-frontMatter/pernyataanOrisinalitas}
-	\ifodd\thechapterpagecount\forceclearchapter\thispagestyle{onlypage}\fi
+	% \ifodd\thechapterpagecount\forceclearchapter\thispagestyle{onlypage}\fi
 }}
 
 % Memunculkan penomoran romawi untuk halaman-halaman awal
@@ -105,7 +105,7 @@
 	% {\include{src/00-frontMatter/pengesahanSidang}}
 	% Lembar Pengesahan dari PDF lain (misal: generated oleh SISIDANG [Fasilkom])
 	\putpdf{assets/pdfs/pengesahanSidang}
-	\ifodd\thechapterpagecount\forceclearchapter\thispagestyle{onlypage}\fi
+	% \ifodd\thechapterpagecount\forceclearchapter\thispagestyle{onlypage}\fi
 }}
 
 
@@ -113,7 +113,7 @@
 {
 	\addChapter{Halaman Pernyataan Penggunaan Kecerdasan Artifisial}
 	\include{src/00-frontMatter/pernyataaanPenggunaanKecerdasanArtifisial}
-	\ifodd\thechapterpagecount\forceclearchapter\thispagestyle{onlypage}\fi
+	% \ifodd\thechapterpagecount\forceclearchapter\thispagestyle{onlypage}\fi
 }
 
 
@@ -124,14 +124,14 @@
 	%
 	\addChapter{\kataPengantar}
 	\include{src/00-frontMatter/kataPengantar}
-	\ifodd\thechapterpagecount\forceclearchapter\thispagestyle{onlypage}\fi
+	% \ifodd\thechapterpagecount\forceclearchapter\thispagestyle{onlypage}\fi
 
 	%
 	% Lembar Persetujuan Publikasi Ilmiah
 	%
 	\addChapter{Lembar Persetujuan Karya Ilmiah}
 	\include{src/00-frontMatter/persetujuanPublikasi}
-	\ifodd\thechapterpagecount\forceclearchapter\thispagestyle{onlypage}\fi
+	% \ifodd\thechapterpagecount\forceclearchapter\thispagestyle{onlypage}\fi
 }}
 
 
