@@ -6,15 +6,15 @@
 \label{app:full_results}
 %-----------------------------------------------------------------------------%
 
-Table~\ref{tab:app:perseed} reports the complete per-seed benchmark results for all four strategies across the three heterogeneity conditions ($\alpha = 0.5$, $\alpha = 2$, and IID) on MNLI with $N = 300$ clients, $K = 30$ selected per round, and $R_{\max} = 100$ rounds. The $\alpha = 0.5$ and $\alpha = 2$ conditions use three seeds (42, 123, 456); the IID condition uses a single seed (42).
+Table~\ref{tab:app:perseed} reports the complete per-seed benchmark results for all four strategies across the three heterogeneity conditions ($\alpha = 0.5$, $\alpha = 2$, and IID) on MNLI with $N = 300$ clients, $K = 30$ selected per round, and $R_{\max} = 100$ rounds. The $\alpha = 0.5$ and $\alpha = 2$ conditions use three seeds (42, 123, and 456). The IID condition uses a single seed (42).
 
-Column definitions follow Section~\ref{sec:eval_metrics} and Section~\ref{sec:stopping_point_on_convergence}. $R^*$ is the patience-based practical convergence round. RTA is the round at which the 0.80 accuracy target is first reached. TTA is the cumulative wall-clock time in hours at RTA. BestAcc is the peak accuracy across all rounds. Acc@$R_{\max}$ is the accuracy at the final round. JFI@$R^*$ is Jain's Fairness Index of per-client selection counts at $R^*$. Never Sel.\ is the count of clients never selected by $R^*$. StragOH is the mean straggler overhead (max/mean cohort duration $- 1$) averaged over rounds 1 to $R^*$. FedCS RTA and TTA are not reported for $\alpha = 0.5$ because the target accuracy is never reached in any seed.
+Column definitions follow Sections~\ref{sec:evaluation_checkpoint} and~\ref{sec:eval_metrics}. RTA is the round at which the $0.77$ target accuracy is first reached and held for three consecutive rounds. TTA is the cumulative wall-clock time in hours at RTA. BestAcc is the peak accuracy across all rounds. Acc@$R_{\max}$ is the accuracy at the final round. JFI@RTA is Jain's Fairness Index of per-client selection counts at RTA. Never Sel.\ is the count of clients never selected by RTA. StragOH is the mean straggler overhead, the slowest-to-mean duration ratio in a round minus one, averaged over the rounds up to RTA.
 
 \begin{landscape}
 \begin{table}[!h]
 \centering
 \small
-\caption{Per-seed evaluation results on MNLI ($N=300$, $K=30$, $R_{\max}=100$) across all strategies and heterogeneity conditions. A dash (---) indicates the metric is undefined because the target accuracy was not reached.}
+\caption{Per-seed evaluation results on MNLI ($N=300$, $K=30$, $R_{\max}=100$) across all strategies and heterogeneity conditions.}
 \label{tab:app:perseed}
 \input{assets/tables/mnli_appendix_perseed}
 \end{table}
