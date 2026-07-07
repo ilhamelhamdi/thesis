@@ -3,7 +3,7 @@
 \label{bab:4}
 %-----------------------------------------------------------------------------%
 
-This chapter documents the design and implementation of the simulation that realises the methodology of Chapter~\ref{bab:3}. It describes the system architecture, the experimental configuration, the heterogeneity simulation, and the implementation of each strategy. Where an implementation deviates from the original paper formulation of a strategy, the deviation is stated and justified. The full source code is available at \url{https://github.com/ilhamelhamdi/u-flora}.
+This chapter documents the design and implementation of the simulation that realizes the methodology of Chapter~\ref{bab:3}. It describes the system architecture, the experimental configuration, the heterogeneity simulation, and the implementation of each strategy. Where an implementation deviates from the original paper formulation of a strategy, the deviation is stated and justified. The full source code is available at \url{https://github.com/ilhamelhamdi/u-flora}.
 
 
 %-----------------------------------------------------------------------------%
@@ -13,12 +13,12 @@ This chapter documents the design and implementation of the simulation that real
 
 The simulation is built on the Flower framework \citep{Flower} in simulation mode. In this mode Flower manages clients as virtual actors on a single machine and creates client processes as GPU resources become available. This makes it possible to simulate $N = 300$ clients on a single GPU without holding all client model instances in memory at once.
 
-The architecture is shown in Figure~\ref{fig:simulation_system_architecture}. The server holds four things, which are the global LoRA adapter, the selection-strategy state, the aggregator, and a simulated clock. It runs the federated learning round defined in Section~\ref{sec:fl_protocol}, and it adds two simulation-specific steps. After each round it advances the simulated clock by the realised round duration rather than by real elapsed time, and it logs the round metrics to Weights and Biases. The clients run inside the Flower simulation runtime. Each client carries its own data partition and device profile. When selected, a client applies the received adapter weights, trains for one local epoch, and returns the updated adapter weights together with its training metrics.
+The architecture is shown in Figure~\ref{fig:simulation_system_architecture}. The server holds five components, namely the selection-strategy state, the global LoRA adapter, the aggregator, a Weights and Biases logger, and a simulated clock. It runs the FL round defined in Section~\ref{sec:fl_protocol}, and it adds two simulation-specific steps. After each round it advances the simulated clock by the realized round duration rather than by real elapsed time, and it logs the round metrics to Weights and Biases. The clients run inside the Flower simulation runtime. Each client carries its own data partition and device profile. When selected, a client applies the received adapter weights, trains for one local epoch, and returns the updated adapter weights together with its training metrics.
 
 \begin{figure}[h]
     \centering
     \includegraphics[width=0.9\linewidth]{assets/figures/simulation_system_architecture}
-    \caption{Simulation System Architecture Diagram}
+    \caption{Architecture of the simulation system.}
     \label{fig:simulation_system_architecture}
 \end{figure}
 
@@ -35,7 +35,7 @@ This section lists the fixed configuration shared by all four strategies. It cov
 \label{sec:federation_config}
 % ----------------------------------------------------------------
 
-The federation runs $N = 300$ clients for $R = 100$ synchronous rounds, with $K = 30$ clients selected each round. The choice to fix $K$ across strategies, and the reason for it, are set out in Section~\ref{sec:fl_protocol}. Each selected client trains for one local epoch with batch size 32. The local optimiser is AdamW with a warmup followed by a cosine decay schedule, using a peak learning rate of $3 \times 10^{-5}$. Global evaluation is centralised, using the held-out MNLI validation set described in Section~\ref{sec:task_dataset}. Table~\ref{tab:federation_config} lists these settings.
+The federation runs $N = 300$ clients for $R_{\max} = 100$ synchronous rounds, with $K = 30$ clients selected each round. The choice to fix $K$ across strategies, and the reason for it, are set out in Section~\ref{sec:fl_protocol}. Each selected client trains for one local epoch with batch size 32, using the AdamW optimizer at a learning rate held constant within the round. Across rounds, the learning rate follows a five-round linear warmup and then a cosine decay, from a peak of $1 \times 10^{-4}$ down to a minimum of $5 \times 10^{-6}$. Global evaluation is centralized, using the held-out MNLI validation set described in Section~\ref{sec:task_dataset}. Table~\ref{tab:federation_config} lists these settings.
 
 \begin{table}[h]
 \centering
@@ -47,16 +47,17 @@ Parameter & Value \\
 \midrule
 Number of clients $N$        & 300 \\
 Clients selected per round $K$ & 30 \\
-Communication rounds $R$     & 100 \\
+Communication rounds $R_{\max}$ & 100 \\
 Local epochs $E$             & 1 \\
 Local batch size             & 32 \\
-Local optimiser              & AdamW \\
-Local Learning-rate schedule & constant \\
-Global Learning-rate schedule & warmup then cosine decay \\
-Min. learning rate           & $5 \times 10^{-6}$ \\
+Local optimizer              & AdamW \\
+Local learning-rate schedule & constant \\
+Global learning-rate schedule & warmup then cosine decay \\
+Warmup rounds                & 5 \\
+Minimum learning rate        & $5 \times 10^{-6}$ \\
 Peak learning rate           & $1 \times 10^{-4}$ \\
 Aggregation                  & FedProx ($\mu = 0$), equivalent to FedAvg \\
-Global evaluation            & centralised, on the MNLI validation set \\
+Global evaluation            & centralized, on the MNLI validation set \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -70,7 +71,7 @@ The learning-rate schedule is a possible confound for the convergence-timing ana
 \label{sec:task_dataset}
 % ----------------------------------------------------------------
 
-The benchmark task is Multi-Genre Natural Language Inference (MNLI) \citep{MNLI}, a three-class sentence-pair classification task from the GLUE benchmark \citep{GLUE}. Given a premise and a hypothesis, the model predicts one of three labels, which are entailment, neutral, and contradiction. MNLI has 393,702 training examples and 9,815 matched validation examples. The validation split is held centrally at the server and is used for all global model evaluations throughout training.
+The benchmark task is Multi-Genre Natural Language Inference (MNLI) \citep{MNLI}, a three-class sentence-pair classification task from the GLUE benchmark \citep{GLUE}. Given a premise and a hypothesis, the model predicts one of three labels, namely entailment, neutral, and contradiction. MNLI has 392,702 training examples and 9,815 matched validation examples. The validation split is held centrally at the server and is used for all global model evaluations throughout training.
 
 MNLI is selected for two reasons. Its three-class label structure produces stronger label concentration under Dirichlet partitioning than a binary task, which makes the non-IID conditions more meaningful for testing how strategies respond to statistical heterogeneity. Its large training set also ensures that each of the 300 clients receives a partition large enough for stable single-epoch training, even under strong non-IID at $\alpha = 0.5$.
 
@@ -119,7 +120,9 @@ Each client is assigned a device profile that specifies its compute speed and it
 Timing uses a discrete-event simulation model. Rather than measuring real time on the host machine, the server keeps a simulated clock and advances it by each client's computed duration at the end of each round. This separates the reported time metrics from the speed of the host hardware. It makes runs reproducible and comparable across machines, and it lets a single GPU process all clients in sequence without affecting the reported times. The duration of one round for a client is the sum of a compute part and a communication part.
 
 \subsubsection{Computational Delay}
-The FedScale trace provides a per-device compute latency field derived from the AI Benchmark dataset \citep{AIBenchmark}. The original field uses MobileNet inference latency, which does not represent the cost of a forward and backward pass on a 149M-parameter transformer. To address this, the \texttt{computation} field of each device is resampled from the GPT-2 124M CPU-F column of AI Benchmark, which reflects transformer computation at a comparable parameter scale. Devices with less than 6\,GB of RAM are excluded, since stable LoRA fine-tuning of ModernBERT-base needs at least this much memory. The compute time of client $i$ is then the per-sample latency multiplied by the number of local samples and the number of local epochs. The resulting per-sample compute latency distribution is shown in Figure~\ref{fig:compute_latency_dist}. It is concentrated between 200\,ms and 300\,ms per sample for most devices, and it is right-skewed, with a tail reaching about 1{,}850\,ms for the slowest devices. This skew is what creates the straggler problem in practice. Most clients are fast, but a small fraction take much longer.
+The FedScale trace provides a per-device compute latency field derived from the AI Benchmark dataset \citep{AIBenchmark}. The original field uses MobileNet inference latency, which does not represent the cost of a forward and backward pass on a 149M-parameter transformer. To address this, the \texttt{computation} field of each device is resampled from the GPT-2 124M CPU-F column of AI Benchmark, which reflects transformer computation at a comparable parameter scale. Devices with less than 6\,GB of RAM are excluded, since stable LoRA fine-tuning of ModernBERT-base needs at least this much memory. The compute time of client $i$ is then the per-sample latency multiplied by the number of local samples and the number of local epochs.
+
+The resulting per-sample compute latency distribution is shown in Figure~\ref{fig:compute_latency_dist}. It peaks between 200\,ms and 300\,ms, with a median of about 310\,ms and most devices below 600\,ms. The distribution is right-skewed, with a tail reaching about 1{,}880\,ms for the slowest devices. This skew is what creates the straggler problem in practice. Most clients are fast, but a small fraction take much longer.
 
 \begin{figure}[h]
     \centering
@@ -134,7 +137,7 @@ Network heterogeneity is captured by a single symmetric bandwidth value, in kbps
     t^{\text{comm}}_i = \frac{2 \times 8 \times |W_{\text{adapter}}|}{\beta_i},
     \label{eq:comm_time}
 \end{equation}
-where $|W_{\text{adapter}}|$ is the adapter payload in kilobytes, $\beta_i$ is the assigned bandwidth in kilobits per second, the factor of 8 converts kilobytes to kilobits, and the factor of 2 accounts for both the download of the global adapter and the upload of the local update. With $|W_{\text{adapter}}| = 6.47$\,MB and a typical mobile bandwidth of 1 to 100\,Mbps, adapter communication takes on the order of 0.5 to 50 seconds. The bandwidth distribution across all profiles is shown in Figure~\ref{fig:het_comm_bandwidth}, and the resulting per-round compute and communication contributions are shown in Figure~\ref{fig:het_comm_time}.
+where $|W_{\text{adapter}}|$ is the adapter payload in kilobytes, $\beta_i$ is the assigned bandwidth in kilobits per second, the factor of 8 converts kilobytes to kilobits, and the factor of 2 accounts for both the download of the global adapter and the upload of the local update. With $|W_{\text{adapter}}| = 6.47$\,MB and bandwidths ranging from about 1 to 200\,Mbps across the profiles, the two-way adapter transfer takes between roughly 0.5 and 100 seconds per round, with a median of about 17 seconds. The bandwidth distribution across all profiles is shown in Figure~\ref{fig:het_comm_bandwidth}, and the resulting per-round compute and communication contributions are shown in Figure~\ref{fig:het_comm_time}.
 
 \begin{figure}[h]
   \centering
@@ -146,7 +149,7 @@ where $|W_{\text{adapter}}|$ is the adapter payload in kilobytes, $\beta_i$ is t
 \begin{figure}[h]
   \centering
   \includegraphics[width=\linewidth]{assets/figures/het_round_durations.png}
-  \caption{Estimated per-round wall-clock contributions, assuming 1000 training samples per client per epoch and a 6.47\,MB LoRA payload. The left plot shows compute time, and the right plot shows two-way communication time.}
+  \caption{Estimated per-round wall-clock contributions, assuming 1{,}300 training samples per client per epoch (the average partition size) and a 6.47\,MB LoRA payload. The left plot shows compute time, and the right plot shows two-way communication time.}
   \label{fig:het_comm_time}
 \end{figure}
 
@@ -155,12 +158,12 @@ where $|W_{\text{adapter}}|$ is the adapter payload in kilobytes, $\beta_i$ is t
 \label{sec:data_heterogeneity_impl}
 % ----------------------------------------------------------------
 
-Training data is distributed across the $N=300$ clients using Dirichlet label partitioning \citep{DirichletFL}. For each class, the fraction assigned to each client is drawn from a Dirichlet distribution with concentration parameter $\alpha$.
+Training data is distributed across the $N=300$ clients using Dirichlet label partitioning \citep{DirichletFL}. For each class $c$, the vector of fractions assigned to the $N$ clients is drawn from a Dirichlet distribution with concentration parameter $\alpha$.
 \begin{equation}
-    p_k \sim \text{Dir}(\alpha), \quad k = 1, \ldots, N.
+    \mathbf{p}_c \sim \mathrm{Dir}_N(\alpha), \quad c = 1, \ldots, C,
     \label{eq:dirichlet}
 \end{equation}
-A smaller $\alpha$ produces stronger label concentration, so most clients hold data from one or two classes. As $\alpha$ grows large, the partition approaches a uniform IID distribution. The three values of $\alpha$ used in the experiments, and the reason for each, are given in Section~\ref{sec:experimental_scenarios}. Figure~\ref{fig:dirichlet_dist} illustrates the resulting per-client label composition and the variation in partition sizes under each condition.
+where $C$ is the number of classes and $\mathbf{p}_c$ sums to one across the clients. A smaller $\alpha$ produces stronger label concentration, so most clients hold data from one or two classes. As $\alpha$ grows large, the partition approaches a uniform IID distribution. The three values of $\alpha$ used in the experiments, and the reason for each, are given in Section~\ref{sec:experimental_scenarios}. Figure~\ref{fig:dirichlet_dist} illustrates the resulting per-client label composition and the variation in partition sizes under each condition.
 
 As observed in the top row of Figure~\ref{fig:dirichlet_dist}, lower values of $\alpha$ (e.g., $\alpha=0.5$) result in highly skewed label priors, with many clients effectively holding data from only one or two classes. Conversely, the IID setting guarantees perfectly balanced class proportions. Furthermore, because the Dirichlet distribution allocates data without enforcing equal partition sizes, high non-IID conditions naturally induce severe imbalances in the total number of samples held by each client (bottom row). This volume heterogeneity, which remains structurally consistent across different random seeds, introduces an additional dimension of statistical variance to the federated training process.
 
@@ -184,7 +187,7 @@ The duration computed from a client's profile is deterministic. To reflect the v
 \]
 The multipliers are set by a coefficient of variation, with $\mathrm{CV}_{\text{compute}} = 0.10$ and $\mathrm{CV}_{\text{comm}} = 0.25$. The matching log-normal parameters are $\sigma = \sqrt{\ln(1 + \mathrm{CV}^2)}$ and $\mu = -\sigma^2/2$, so each multiplier has a mean of about one. Lower clip floors of 0.7 for compute and 0.5 for communication prevent unrealistically fast draws and add only a small upward bias to the mean. The noise changes a client's duration from round to round without changing its average speed, so the device profiles stay as the ground truth.
 
-The realised duration after noise is the value that advances the simulated clock and that the duration metrics are computed from. The resource-aware strategies, FedCS and TiFL, schedule on the deterministic estimate from the profile, because the realised value is not known until the client has finished. This matches how a real server would plan from historical profiling. Oort updates each client's system utility from the realised duration observed in the round the client last took part in.
+The realized duration after noise is the value that advances the simulated clock and that the duration metrics are computed from. The resource-aware strategies, FedCS and TiFL, schedule on the deterministic estimate from the profile, because the realized value is not known until the client has finished. This matches how a real server would plan from historical profiling. Oort updates each client's system utility from the realized duration observed in the round the client last took part in.
 
 It is worth being clear about what this setup does and does not represent. In this simulation, every client's duration comes from a pre-assigned device profile, so the server effectively has perfect knowledge of how long each client will take. The log-normal noise added above models how a client's own execution time varies from round to round, for example from thermal throttling or background load. It does not model the cost or error of profiling itself. In a real deployment, none of this information is known in advance. A strategy has to pay to learn it, through resource reports as in FedCS, a one-time profiling phase as in TiFL, or per-round observation as in Oort. What it learns can also be stale, noisy, or incomplete, as discussed in Section~\ref{sec:profiling_mechanisms}. The simulation therefore isolates how well a selection rule uses timing information from the separate question of how costly or reliable that information is to obtain in practice.
 
@@ -210,7 +213,7 @@ FedCS  & Round deadline $T_{\text{round}}$ (s) & 750 \\
        & Resource-request fraction $C$         & 0.5 \\
 \midrule
 TiFL   & Number of tiers $m$                   & 6 \\
-       & Profiling (sync) rounds               & 3 \\
+       & Profiling rounds $R_{\text{prof}}$    & 3 \\
        & Probability update interval $I$       & 5 \\
 \midrule
 Oort   & Exploration fraction $\varepsilon$    & 0.9 \\
@@ -237,9 +240,9 @@ Random selection is the control baseline. Each round, 30 clients are drawn unifo
 \label{sec:fedcs_impl}
 % ----------------------------------------------------------------
 
-FedCS \citep{FedCS} selects clients by estimated completion time, taking as many clients as possible within a round deadline $T_{\text{round}}$. In its original formulation, $K$ is a variable that the procedure maximises subject to the deadline.
+FedCS \citep{FedCS} selects clients by estimated completion time, taking as many clients as possible within a round deadline $T_{\text{round}}$. In its original formulation, $K$ is a variable that the procedure maximizes subject to the deadline.
 
-The adaptation is the fixed-$K$ cap. As set out in Section~\ref{sec:fl_protocol}, $K = 30$ is held constant across all strategies to keep the per-round communication budget equal. Under this rule FedCS selects the $K$ fastest clients within the deadline, which keeps its fastest-first heuristic and removes only the count-maximisation objective. The adapted variant is referred to as FedCS (fixed-$K$), and it is the variant labelled FedCS in all result tables. The deadline $T_{\text{round}}$ is set to 750 seconds, which is about the 75th percentile of the client duration distribution under the experimental setup. This value admits most clients while still excluding the slowest tail. Algorithm~\ref{alg:fedcs_adapted} gives the adapted selection.
+The adaptation is the fixed-$K$ cap. As set out in Section~\ref{sec:fl_protocol}, $K = 30$ is held constant across all strategies to keep the per-round communication budget equal. Under this rule FedCS selects the $K$ fastest clients within the deadline, which keeps its fastest-first heuristic and removes only the count-maximization objective. The adapted variant is referred to as FedCS (fixed-$K$), and it is the variant labeled FedCS in all result tables. The deadline $T_{\text{round}}$ is set to 750 seconds, which is about the 75th percentile of the client duration distribution under the experimental setup. This value admits most clients while still excluding the slowest tail. Algorithm~\ref{alg:fedcs_adapted} gives the adapted selection.
 
 \begin{algorithm}[h]
 \caption{FedCS selection (adapted)}
@@ -259,19 +262,19 @@ The adaptation is the fixed-$K$ cap. As set out in Section~\ref{sec:fl_protocol}
 
 TiFL \citep{TiFL} groups clients into $m$ tiers by response latency, selects one tier per round, and draws $K$ clients uniformly from that tier. The tier selection probability is adjusted periodically from per-tier model performance, shifting probability mass toward tiers where the model performs worse. This implementation uses $m = 6$ tiers, $R_{\text{prof}} = 3$ offline profiling rounds before the tiers are formed, and a probability update every $I=5$ rounds. 
 
-The choice of $m = 6$ follows the requirement the original TiFL paper states for the tier count, since the paper does not fix a specific value. It requires $m \ll N$, where $N$ is the full client pool, and it requires each tier to hold comfortably more clients than $K$, the number drawn per round from a single tier \citep{TiFL}. Two forces set $m$ within this requirement. A larger $m$ makes each tier narrower in latency, which sharpens the within-tier speed homogeneity that tiering exists to create. A smaller $m$ keeps each tier large, which protects the margin needed to draw $K$ clients from one tier. With $N = 300$ and $K = 30$, setting $m = 6$ places about 50 clients in each tier, comfortably above the 30 drawn per round, while keeping each tier narrow in latency. This value sits within the paper's requirement and balances the two forces.
+The choice of $m = 6$ follows the requirements the original TiFL paper states for the tier count, since the paper does not fix a specific value. It requires $m \ll N$, where $N$ is the full client pool, and it requires each tier to hold comfortably more clients than $K$, the number drawn per round from a single tier \citep{TiFL}. Two forces set $m$ within this requirement. A larger $m$ makes each tier narrower in latency, which sharpens the within-tier speed homogeneity that tiering exists to create. A smaller $m$ keeps each tier large, which protects the margin needed to draw $K$ clients from one tier. With $N = 300$ and $K = 30$, setting $m = 6$ places about 50 clients in each tier, comfortably above the 30 drawn per round, while keeping each tier narrow in latency. This value sits within the paper's requirements and balances the two forces.
 
 The adaptation is the loss-based tier signal. The original TiFL uses per-tier accuracy computed on tier-specific validation data to find underperforming tiers. This needs a validation split whose distribution matches each tier's training distribution. MNLI provides only a single global validation set. Applying a separate Dirichlet partition to the validation set would produce tier-specific subsets that are statistically independent of the matching training partitions, because both would be drawn independently. Such subsets would not reflect the actual distribution of any tier and would not give a meaningful accuracy signal for tier rebalancing.
 
-The per-tier mean training loss is therefore used as the tier performance indicator instead. Training loss is computed on each client's local data, gives a well-defined per-tier aggregate, and is a standard proxy for data utility in federated learning \citep{Oort}. The direction is mapped consistently. A higher loss leads to a higher selection probability, which mirrors the original mapping of lower accuracy to higher probability. This substitution is the only available choice given the validation scheme, and it does not change TiFL's structural mechanism. The analysis in Chapter~\ref{bab:5} confirms that the conclusion drawn about TiFL's rebalancing does not depend on this substitution, because the limiting factor is the number of update cycles available rather than the tier signal itself.
+The per-tier mean training loss is therefore used as the tier performance indicator instead. Training loss is computed on each client's local data, gives a well-defined per-tier aggregate, and is a standard proxy for data utility in FL \citep{Oort}. The direction is mapped consistently. A higher loss leads to a higher selection probability, which mirrors the original mapping of lower accuracy to higher probability. This substitution is the only available choice given the validation scheme, and it does not change TiFL's structural mechanism. The analysis in Chapter~\ref{bab:5} confirms that the conclusion drawn about TiFL's rebalancing does not depend on this substitution, because the limiting factor is the number of update cycles available rather than the tier signal itself.
 
 % ----------------------------------------------------------------
 \subsection{Oort}
 \label{sec:oort_impl}
 % ----------------------------------------------------------------
 
-Oort \citep{Oort} scores each client by the product of a statistical utility and a system penalty, defined in the utility function in Chapter~\ref{bab:2}. The statistical utility favours clients whose data is more informative. The system penalty discounts clients slower than a preferred duration $T$. A pacer relaxes $T$ when the cumulative utility plateaus, and an exploration fraction $\varepsilon$ profiles clients before exploitation begins. This implementation uses $\varepsilon = 0.9$ with a per-round decay of 0.98 and a minimum of 0.2, a straggler penalty of 2.0, and a pacer window of 10 rounds. Two points of the implementation need explanation.
+Oort \citep{Oort} scores each client by the product of a statistical utility and a system penalty, defined in the utility function in Chapter~\ref{bab:2}. The statistical utility favors clients whose data is more informative. The system penalty discounts clients slower than a preferred duration $T$. A pacer relaxes $T$ when the cumulative utility plateaus, and an exploration fraction $\varepsilon$ profiles clients before exploitation begins. This implementation uses $\varepsilon = 0.9$ with a per-round decay of 0.98 and a minimum of 0.2, a straggler penalty of 2.0, and a pacer window of 10 rounds. Two points of the implementation need explanation.
 
-The first is how the exploration fraction behaves once the whole clients is profiled. The exploration fraction sets how much of each cohort is reserved for clients that have not been profiled yet. This reserved count is capped by the number of unprofiled clients that remain, so it can never exceed the pool of unseen clients. Once every client has been profiled, no unseen clients are left, the reserved count becomes zero, and the whole cohort is chosen by the score. The minimum $\varepsilon$ of 0.2 therefore bounds the reserved fraction only while unprofiled clients still exist. This follows the Oort's codebase reference implementation, which stops reserving exploration slots after the pool is fully explored. With the 300-client pool every client is profiled by about round 12, after which the score drives the entire selection. Without this behaviour the reserved slots would keep filling part of every cohort with randomly drawn clients for the rest of training, which would hide the utility-based selection behind random sampling.
+The first is how the exploration fraction behaves once the whole pool is profiled. The exploration fraction sets how much of each cohort is reserved for clients that have not been profiled yet. This reserved count is capped by the number of unprofiled clients that remain, so it can never exceed the pool of unseen clients. Once every client has been profiled, no unseen clients are left, the reserved count becomes zero, and the whole cohort is chosen by the score. The minimum $\varepsilon$ of 0.2 therefore bounds the reserved fraction only while unprofiled clients still exist. This follows the reference implementation in Oort's codebase, which stops reserving exploration slots after the pool is fully explored. With the 300-client pool, every client is profiled by about round 12, after which the score drives the entire selection. Without this behavior the reserved slots would keep filling part of every cohort with randomly drawn clients for the rest of training, which would hide the utility-based selection behind random sampling.
 
-The second is the adaptation, which is the percentile-based preferred duration. The original Oort sets $T$ as a fixed value in seconds with absolute increments for the pacer. This requires hand-tuning $T$ to the specific client-speed distribution, and a poorly chosen $T$ can silently disable the system penalty if it is set above most clients' durations. The absolute-seconds setting is replaced with a percentile-based one. At each round, $T$ is the $p$-th percentile of the live observed duration distribution. The percentile $p$ starts at 10, and the pacer relaxes it upward by 10 percentile points when the utility plateaus. This makes the system penalty self-calibrating across heterogeneity conditions, because the penalty fires for the slowest $(100 - p)$ percent of clients by construction, regardless of the absolute speed scale. This differs from the fixed 750-second deadline used by FedCS. The two strategies are deliberately not standardised to a common deadline, because each mechanism's native setting is part of what the second research question evaluates.
+The second is the adaptation, which is the percentile-based preferred duration. The original Oort sets $T$ as a fixed value in seconds with absolute increments for the pacer. This requires hand-tuning $T$ to the specific client-speed distribution, and a poorly chosen $T$ can silently disable the system penalty if it is set above most clients' durations. The absolute-seconds setting is replaced with a percentile-based one. At each round, $T$ is the $p$-th percentile of the live observed duration distribution. The percentile $p$ starts at 10, and the pacer relaxes it upward by 10 percentile points when the utility plateaus. This makes the system penalty self-calibrating across heterogeneity conditions, because the penalty fires for the slowest $(100 - p)$ percent of clients by construction, regardless of the absolute speed scale. This differs from the fixed 750-second deadline used by FedCS. The two strategies are deliberately not standardized to a common deadline, because each mechanism's native setting is part of what the second research question evaluates.
