@@ -246,9 +246,9 @@ The adaptation is the fixed-$K$ cap. As set out in Section~\ref{sec:fl_protocol}
 \label{alg:fedcs_adapted}
 \begin{algorithmic}[1]
 \Require Client pool $\mathcal{C}$, estimated durations $\{d_i\}_{i \in \mathcal{C}}$, deadline $T_{\text{round}}$, target count $K$
-\State $\mathcal{S} \gets \{i \in \mathcal{C} \mid d_i \leq T_{\text{round}}\}$ \Comment{clients within the deadline}
-\State Sort $\mathcal{S}$ by $d_i$ in ascending order
-\State \textbf{return} the top $K$ clients of $\mathcal{S}$ \Comment{fixed-$K$ cap, the deviation from the original}
+\State $\mathbb{S} \gets \{i \in \mathcal{C} \mid d_i \leq T_{\text{round}}\}$ \Comment{clients within the deadline}
+\State Sort $\mathbb{S}$ by $d_i$ in ascending order
+\State \textbf{return} the top $K$ clients of $\mathbb{S}$ \Comment{fixed-$K$ cap, the deviation from the original}
 \end{algorithmic}
 \end{algorithm}
 

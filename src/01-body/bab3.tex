@@ -3,7 +3,7 @@
 \label{bab:3}
 %-----------------------------------------------------------------------------%
 
-This chapter describes the methodology of the research. It states the experimental logic of the study. It covers how the comparison is designed, which strategies are compared and why, under what conditions they are compared, against which target, and how the results are judged. The content of this chapter does not depend on any particular software framework. The way this logic is built in code is described in Chapter~\ref{bab:4}. The chapter begins with the research design, then the research workflow, the selection of strategies, the federated learning protocol, the experimental scenarios, the convergence criterion, the evaluation metrics, and the hardware and software specification.
+This chapter describes the methodology of this study and states its experimental logic. It covers how the comparison is designed, which strategies are compared and why, under what conditions they are compared, against which target, and how the results are judged. The content of this chapter does not depend on any particular software framework. The way this logic is built in code is described in Chapter~\ref{bab:4}. The chapter begins with the research design, then the research workflow, the strategy selection, the federated learning protocol, the experimental scenarios, the evaluation checkpoints, the evaluation metrics, and the hardware and software specification.
 
 
 %-----------------------------------------------------------------------------%
@@ -11,16 +11,18 @@ This chapter describes the methodology of the research. It states the experiment
 \label{sec:research_design}
 %-----------------------------------------------------------------------------%
 
-This research employs a controlled simulation experiment. The primary independent variable under study is the client selection strategy, which takes one of four values: Random, FedCS, TiFL, and Oort. The dependent variables are the evaluation metrics defined in Section~\ref{sec:eval_metrics}. To isolate the effect of the selection strategy, all other potential confounding factors are strictly held constant across the simulation runs. These controlled variables include the base model, the dataset, the partitioning method, the number of clients, the number of training rounds, the hardware profiles, and the random seeds.
+This study employs a controlled simulation experiment. The primary independent variable under study is the client selection strategy, which takes one of four values, namely Random, FedCS, TiFL, and Oort. The dependent variables are the evaluation metrics defined in Section~\ref{sec:eval_metrics}. To isolate the effect of the selection strategy, all other potential confounding factors are strictly held constant across the simulation runs. These controlled variables include the base model, the dataset, the partitioning method, the number of clients, the number of training rounds, the hardware profiles, and the random seeds.
 
-Because this is a computer systems evaluation, experimental control is achieved by running each strategy in its own isolated simulation under identical configurations. To account for the variance introduced by different initial states and data distributions, each non-IID condition is repeated across three distinct random seeds. Results are reported as the mean and standard deviation over these seeds. Each strategy is compared against the Random baseline using a paired $t$-test on the per-seed differences. With three seeds, the test has two degrees of freedom and a critical value of 4.303 at the 0.05 level, ensuring that only substantial and consistent improvements reach significance. A difference that does not reach this level is reported as not statistically confirmed. The test is applied only where the means are close enough that the gap could come from seed variation, while  large and clear performance gaps are already evident from the mean and standard deviation and require no further testing.
+Because this is a computer systems evaluation, experimental control is achieved by running each strategy in its own isolated simulation under identical configurations. To account for the variance introduced by different initial states and data distributions, each non-IID condition is repeated across three distinct random seeds. Results are reported as the mean and standard deviation over these seeds.
+
+Each strategy is compared against the Random baseline using a paired $t$-test on the per-seed differences. With three seeds, the test has two degrees of freedom and a critical value of 4.303 at the 0.05 level, ensuring that only substantial and consistent improvements reach significance. A difference that does not reach this level is reported as not statistically confirmed. The test is applied only where the means are close enough that the gap could come from seed variation, while large and clear performance gaps are already evident from the mean and standard deviation and require no further testing.
 
 
 %-----------------------------------------------------------------------------%
 \section{Research Workflow}
 \label{sec:research_workflow}
 %-----------------------------------------------------------------------------%
-The research is carried out in six sequential stages, shown in Figure~\ref{fig:research_workflow}.
+This study is carried out in six sequential stages, shown in Figure~\ref{fig:research_workflow}.
 
 \begin{figure}[h]
     \centering
@@ -29,28 +31,28 @@ The research is carried out in six sequential stages, shown in Figure~\ref{fig:r
     \label{fig:research_workflow}
 \end{figure}
 
-The first stage is problem identification. The research gap, the research questions, and the scope are set from the open question of how existing client selection strategies behave under Federated LoRA. The second stage is the literature review. It covers federated learning, parameter-efficient fine-tuning with LoRA, heuristic client selection strategies, and straggler mitigation and fairness. The third stage is the selection of the model, dataset, and strategies. The benchmark task and dataset, the base model, and the four selection strategies to evaluate are all decided in this stage. The fourth stage is simulation design and implementation. It covers the system architecture on Flower, the integration of LoRA into the base model, the modelling of system and data heterogeneity, and the implementation of the four strategies with their adaptations. The fifth stage is experimentation. The simulation is run across all strategy and heterogeneity conditions over multiple seeds, and the metrics are collected through Weights and Biases. The sixth stage is analysis and conclusion. The collected results are examined to answer the two research questions from Chapter~\ref{bab:1}, and the conclusions and recommendations are drawn.
+The first stage is problem identification. The research gap, the research questions, and the scope are set from the open question of how existing client selection strategies behave under Federated LoRA. The second stage is the literature review. It covers federated learning, parameter-efficient fine-tuning with LoRA, heuristic client selection strategies, and straggler mitigation and fairness. The third stage is the selection of the model, dataset, and strategies. The benchmark task and dataset, the base model, and the four selection strategies to evaluate are all decided in this stage. The fourth stage is simulation design and implementation. It covers the system architecture on Flower, the integration of LoRA into the base model, the modeling of system and data heterogeneity, and the implementation of the four strategies with their adaptations. The fifth stage is experimentation. The simulation is run across all strategy and heterogeneity conditions over multiple seeds, and the metrics are collected through Weights and Biases. The sixth stage is analysis and conclusion. The collected results are examined to answer the two research questions from Chapter~\ref{bab:1}, and the conclusions and recommendations are drawn.
 
 
 % ----------------------------------------------------------------
-\section{Selection of Client Selection Strategies}
+\section{Strategy Selection}
 \label{sec:strategy_selection}
 % ----------------------------------------------------------------
 
-In this research, four client selection strategies are studied. \textbf{Random} selection is the control baseline. It picks clients by uniform sampling without replacement each round, and it uses no device profiling and no record of past selections. \textbf{FedCS} \citep{FedCS}, \textbf{TiFL} \citep{TiFL}, and \textbf{Oort} \citep{Oort} cover the three main heuristic groups in the client selection literature, following the grouping used by FedRank \citep{FedRank2024}. FedCS is deadline based. TiFL is tier based. Oort is utility based. Taking one strategy from each group gives broad coverage of the heuristic design space while keeping the comparison easy to read.
+This study evaluates four client selection strategies. \textbf{Random} selection is the control baseline. It picks clients by uniform sampling without replacement each round, and it uses no device profiling and no record of past selections. \textbf{FedCS} \citep{FedCS}, \textbf{TiFL} \citep{TiFL}, and \textbf{Oort} \citep{Oort} cover the three main heuristic groups in the client selection literature, following the grouping used by FedRank \citep{FedRank2024}. FedCS is deadline based. TiFL is tier based. Oort is utility based. Taking one strategy from each group gives broad coverage of the heuristic design space while keeping the comparison interpretable.
 
-Learning-based selection methods, such as FedRank itself, are left out of this study. Their selection rules are trained together with the federated task, so the selection behaviour is tied to the learning process. This makes it hard to trace an observed effect back to the selection rule alone. The first research question asks how each mechanism behaves under Federated LoRA, which needs strategies whose rules are fixed and open to inspection. So only heuristic strategies are included. The full mechanism of each strategy is described in Chapter~\ref{bab:2}. The question of which mechanisms carry over to the Federated LoRA setting is taken up in Chapter~\ref{bab:5}.
+Learning-based selection methods, such as FedRank itself, are left out of this study. Their selection rules are trained together with the federated task, so the selection behavior is tied to the learning process. This makes it hard to trace an observed effect back to the selection rule alone. The first research question asks how each mechanism behaves under Federated LoRA, which needs strategies whose rules are fixed and open to inspection. Therefore, only heuristic strategies are included. The full mechanism of each strategy is described in Chapter~\ref{bab:2}. The question of which mechanisms carry over to the Federated LoRA setting is taken up in Chapter~\ref{bab:5}.
 
 %-----------------------------------------------------------------------------%
 \section{Federated Learning Protocol}
 \label{sec:fl_protocol}
 %-----------------------------------------------------------------------------%
 
-All experiments follow the synchronous FedAvg protocol \citep{FedAvg}. A central server coordinates training across $N = 300$ clients with different hardware profiles. Each round has four steps. First, the server selects $K$ clients using the strategy under study. Second, it sends the current global model to the selected clients. Third, each selected client trains the model on its local data for one local epoch. Fourth, the server combines the returned updates by a weighted average, where the weight of each client is proportional to its local sample count. Training runs for $R = 100$ rounds. One local epoch per round follows common cross-device practice \citep{FedAvg}.
+All experiments follow the synchronous FedAvg protocol \citep{FedAvg}. A central server coordinates training across $N = 300$ clients with different hardware profiles. Each round has four steps. First, the server selects $K$ clients using the strategy under study. Second, it sends the current global model to the selected clients. Third, each selected client trains the model on its local data for one local epoch. Fourth, the server combines the returned updates by a weighted average, where the weight of each client is proportional to its local sample count. Training runs for $R_{\max} = 100$ rounds. One local epoch per round follows common cross-device practice \citep{FedAvg}.
 
-The number of selected clients is fixed at $K = 30$, which is 10\% of the pool, and is kept the same for all four strategies. Fixing the count keeps the per-round communication budget equal across strategies. This is a deliberate choice. The original form of FedCS treats the count as a value to be made as large as possible under a deadline. If the count were allowed to vary, two effects would mix in the results, which are which clients a strategy selects and how many clients it selects. Keeping the count fixed removes the second effect, so any difference between strategies can be traced to which clients are selected. Under this rule FedCS selects the $K$ fastest clients that meet its deadline, which keeps its fastest-first behaviour. The effect of fixing the count on the FedCS mechanism is examined in Chapter~\ref{bab:5}.
+The number of selected clients is fixed at $K = 30$, which is 10\% of the pool, and is kept the same for all four strategies. Fixing the count keeps the per-round communication budget equal across strategies. This is a deliberate choice. The original form of FedCS treats the count as a value to be made as large as possible under a deadline. If the count were allowed to vary, two effects would mix in the results, namely which clients a strategy selects and how many clients it selects. Keeping the count fixed removes the second effect, so any difference between strategies can be traced to which clients are selected. Under this rule FedCS selects the $K$ fastest clients that meet its deadline, which keeps its fastest-first behavior. The effect of fixing the count on the FedCS mechanism is examined in Chapter~\ref{bab:5}.
 
-A short centralised training run gives an accuracy ceiling for the task, about $0.88$, which sets the scale for the common target accuracy used to measure learning speed. Setting a target against a centralised ceiling follows earlier client selection work \citep{Oort, PyramidFL}. The target value itself, and how RTA and TTA are read against it, are defined in Section~\ref{sec:evaluation_checkpoint}. The same target is used across all heterogeneity settings, so the speed metrics are read at the same accuracy level. A strategy may reach it slowly under stronger heterogeneity, and that is reported as a result about the strategy in Chapter~\ref{bab:5}, not hidden by lowering the target.
+A short centralized training run gives an accuracy ceiling for the task, about $0.88$, which sets the scale for the common target accuracy used to measure learning speed. Setting a target against a centralized ceiling follows earlier client selection work \citep{Oort, PyramidFL}. The target value itself, and how the speed metrics are read against it, are defined in Sections~\ref{sec:evaluation_checkpoint} and~\ref{sec:eval_metrics}. The same target is used across all heterogeneity settings, so the speed metrics are read at the same accuracy level. A strategy may reach it slowly under stronger heterogeneity, and that is reported as a result about the strategy in Chapter~\ref{bab:5}, not hidden by lowering the target.
 
 
 %-----------------------------------------------------------------------------%
@@ -60,7 +62,7 @@ A short centralised training run gives an accuracy ceiling for the task, about $
 
 This section sets out the conditions under which the strategies are compared. Two kinds of heterogeneity shape these conditions. Data heterogeneity is varied as the main study variable. System heterogeneity is held at a fixed and realistic level.
 
-Data heterogeneity is varied across three settings, summarised in Table~\ref{tab:experiment_config}. The settings differ in the Dirichlet concentration parameter $\alpha$, which controls how unevenly the class labels are spread across clients. A smaller $\alpha$ produces stronger label concentration, so most clients hold data from only one or two classes. A larger $\alpha$ spreads the labels more evenly. The three values are $\alpha = 0.5$ for strong skew, $\alpha = 2$ for moderate skew, and the uniform case for IID. These values follow common practice in federated learning studies, where a value below one gives strong skew and a value above one gives mild skew \citep{DirichletFL}. The partitioning method that produces these settings is described in Chapter~\ref{bab:4}.
+Data heterogeneity is varied across three settings, summarized in Table~\ref{tab:experiment_config}. The settings differ in the Dirichlet concentration parameter $\alpha$, which controls how unevenly the class labels are spread across clients. A smaller $\alpha$ produces stronger label concentration, so most clients hold data from only one or two classes. A larger $\alpha$ spreads the labels more evenly. The three values are $\alpha = 0.5$ for strong skew, $\alpha = 2$ for moderate skew, and the uniform case for IID. These values follow common practice in federated learning studies, where a value below one gives strong skew and a value above one gives mild skew \citep{DirichletFL}. The partitioning method that produces these settings is described in Chapter~\ref{bab:4}.
 
 \begin{table}[h]
 \centering
@@ -78,11 +80,11 @@ IID              & $\infty$ & 1 & Uniform distribution       & Control baseline 
 \end{tabular}
 \end{table}
 
-The $\alpha = 2$ setting is the main benchmark for comparing strategies. The $\alpha = 0.5$ and IID settings show how strategy behaviour changes across the range of data skew. Using three settings serves two purposes. First, it tests whether a strategy holds up or depends on the data. A mechanism that works under moderate skew but breaks under strong skew is less reliable than one that holds across both. Second, it shows how each mechanism reacts to the degree of label skew. The three settings span the practical range from uniform data to strongly concentrated labels, so any sensitivity to the data should appear as a trend across them.
+The $\alpha = 2$ setting is the main benchmark for comparing strategies. The $\alpha = 0.5$ and IID settings show how strategy behavior changes across the range of data skew. Using three settings serves two purposes. First, it tests whether a strategy is robust to the data distribution or depends on it. A mechanism that works under moderate skew but breaks under strong skew is less reliable than one that holds across both. Second, it shows how each mechanism reacts to the degree of label skew. The three settings span the practical range from uniform data to strongly concentrated labels, so any sensitivity to the data should appear as a trend across them.
 
 System heterogeneity is held fixed to maintain a controlled experiment. The client population is drawn from real device traces (detailed in Chapter~\ref{bab:4}), ensuring a realistic distribution of compute speeds, network bandwidths, and naturally occurring stragglers. Crucially, the exact hardware profile of each client remains identical across all strategies and random seeds. By keeping the device population constant, any observed differences in training performance can be strictly attributed to the efficacy of the selection strategies rather than variations in client hardware. Exploring varying degrees of system heterogeneity falls outside the scope of this study and is left for future work.
 
-Three seeds, which are 42, 123, and 456, are used for the two non-IID settings. A single seed is used for the IID setting, because preliminary runs showed little variation under uniform data. The seeds govern the data partitioning, the device-profile assignment, and the strategy initialisation. Differences between seeds therefore reflect real run-to-run variation rather than configuration effects.
+Three seeds (42, 123, and 456) are used for the two non-IID settings. A single seed is used for the IID setting, because preliminary runs showed little variation under uniform data. The seeds govern the data partitioning, the device-profile assignment, and the strategy initialization. Differences between seeds therefore reflect real run-to-run variation rather than configuration effects.
 
 
 %-----------------------------------------------------------------------------%
@@ -106,7 +108,7 @@ System-cost metrics are averaged over the rounds up to RTA. Participation fairne
 
 The metrics are grouped by the four dimensions stated in the research questions. Each dimension features a primary metric, with supporting metrics provided to contextualize the primary results. Table~\ref{tab:metric_checkpoints} summarizes the reference point at which each metric is read.
 
-The title and scope of this study name four evaluation dimensions: accuracy, efficiency, straggler mitigation, and fairness. Table~\ref{tab:dimension_metric_map} maps each of these to the metric that quantifies it. Two of the four map to a single primary metric. Accuracy is read from BestAcc, and fairness is read from JFI. Efficiency has two facets. Wall-clock efficiency is read from TTA and round efficiency is read from RTA. Straggler mitigation is read from StragOH and MCD. These same two metrics also decompose TTA in Equation~\ref{eq:tta_decomp}, so straggler mitigation is reported both on its own and as a component of wall-clock efficiency. Each metric is defined in the subsection that follows.
+The title and scope of this study name four evaluation dimensions, namely accuracy, efficiency, straggler mitigation, and fairness. Table~\ref{tab:dimension_metric_map} maps each of these to the metric that quantifies it. Two of the four map to a single primary metric. Accuracy is read from BestAcc, and fairness is read from JFI. Efficiency has two facets. Wall-clock efficiency is read from TTA and round efficiency is read from RTA. Straggler mitigation is read from StragOH and MCD. These same two metrics also decompose TTA in Equation~\ref{eq:tta_decomp}, so straggler mitigation is reported both on its own and as a component of wall-clock efficiency. Each metric is defined in the subsection that follows.
 
 \begin{table}[h]
 \centering
@@ -129,9 +131,9 @@ Fairness & JFI at RTA & JFI at $R_{\max}$ \\
 \label{sec:metric_wallclock}
 % ----------------------------------------------------------------
 
-The primary metric is \textbf{Wall-clock Time-to-Accuracy (TTA)}, defined as the total simulated wall-clock time from the start of training until the target accuracy is first reached. In synchronous federated learning, the duration of a round is dictated by its slowest selected client. Consequently, the wall-clock cost depends on the average client duration and the extra delay induced by stragglers. Two supporting metrics describe these components.
+The primary metric is \textbf{Wall-clock Time-to-Accuracy (TTA)}, defined as the total simulated wall-clock time from the start of training until the target accuracy is first reached. In synchronous FL, the duration of a round is dictated by its slowest selected client. Consequently, the wall-clock cost depends on the average client duration and the extra delay induced by stragglers. Two supporting metrics describe these components.
 
-For each round $r$, let $\mathcal{S}_r$ be the set of $K$ selected clients and $D_{r,i}$ the duration of client $i$ in that round. Let $\bar{D}_r = \frac{1}{K} \sum_{i \in \mathcal{S}_r} D_{r,i}$ be the mean duration of the selected clients in round $r$. \textbf{Mean Client Duration (MCD)} is the average of $\bar{D}_r$ over the rounds up to RTA. It measures the level of selected client duration. A lower MCD indicates that the strategy selects a faster clients on average.
+For each round $r$, let $\mathbb{S}_r$ be the set of $K$ selected clients and $D_{r,i}$ the duration of client $i$ in that round. Let $\bar{D}_r = \frac{1}{K} \sum_{i \in \mathbb{S}_r} D_{r,i}$ be the mean duration of the selected clients in round $r$. \textbf{Mean Client Duration (MCD)} is the average of $\bar{D}_r$ over the rounds up to RTA. It measures the typical duration of the selected clients. A lower MCD indicates that the strategy selects faster clients on average.
 \begin{equation}
     \text{MCD} = \frac{1}{\text{RTA}} \sum_{r=1}^{\text{RTA}} \bar{D}_r .
     \label{eq:mcd}
@@ -139,29 +141,29 @@ For each round $r$, let $\mathcal{S}_r$ be the set of $K$ selected clients and $
 
 \textbf{Straggler Overhead (StragOH)} is the average over the same rounds of the per-round ratio of the slowest duration to the mean duration, minus one.
 \begin{equation}
-    \text{StragOH} = \frac{1}{\text{RTA}} \sum_{r=1}^{\text{RTA}} \left( \frac{\max_{i \in \mathcal{S}_r} D_{r,i}}{\bar{D}_r} - 1 \right) .
+    \text{StragOH} = \frac{1}{\text{RTA}} \sum_{r=1}^{\text{RTA}} \left( \frac{\max_{i \in \mathbb{S}_r} D_{r,i}}{\bar{D}_r} - 1 \right) .
     \label{eq:stragoh}
 \end{equation}
-A value of zero indicates that all selected clients finish simultaneously, while a value of one indicates the slowest client takes twice the average round time.
+A value of zero indicates that all selected clients finish simultaneously, while a value of one indicates that the slowest client takes twice the average client duration in that round.
 
-Both metrics are averaged over the rounds up to RTA. This window covers the active learning phase and aligns MCD and StragOH with the participation metric read at RTA, so each strategy is characterised over one consistent training window.
+Both metrics are averaged over the rounds up to RTA. This window covers the active learning phase and aligns MCD and StragOH with the participation metric read at RTA, so each strategy is characterized over one consistent training window.
 
-Aggregating the per-round cost over the rounds needed to reach the target yields an approximate decomposition of TTA:
+Aggregating the per-round cost over the rounds needed to reach the target yields an approximate decomposition of TTA.
 \begin{equation}
     \text{TTA} \approx \text{RTA} \times \text{MCD} \times (1 + \text{StragOH}).
     \label{eq:tta_decomp}
 \end{equation}
-This decomposition is an approximation because the mean of a product differs from the product of means. All three factors are now averaged over the same window up to RTA, so this product-of-means gap is the only source of approximation. Because selection rules apply their policies consistently across rounds, Equation~\ref{eq:tta_decomp} serves as a useful tool to trace variations in TTA back to the round count, the average clients duration, and the within-round straggler delay.
+This decomposition is an approximation because the mean of a product differs from the product of means. All three factors are now averaged over the same window up to RTA, so this product-of-means gap is the only source of approximation. Because selection rules apply their policies consistently across rounds, Equation~\ref{eq:tta_decomp} serves as a useful tool to trace variations in TTA back to the round count, the average client duration, and the within-round straggler delay.
 
 % ----------------------------------------------------------------
 \subsection{Round Efficiency}
 \label{sec:metric_round}
 % ----------------------------------------------------------------
 
-The metric is \textbf{Round-to-Accuracy (RTA)}, the number of rounds required to first reach the common target accuracy of $0.77$ and stay at or above it for three rounds. RTA isolates the algorithmic quality of the selection rule from hardware speed. A lower RTA indicates that the strategy selects clients providing higher utility per round, independent of wall-clock duration.
+The metric is \textbf{Round-to-Accuracy (RTA)}, as defined in Section~\ref{sec:evaluation_checkpoint}. RTA isolates the algorithmic quality of the selection rule from hardware speed. A lower RTA indicates that the strategy selects clients providing higher utility per round, independent of wall-clock duration.
 
 % ----------------------------------------------------------------
-\subsection{Model Quality}
+\subsection{Model Accuracy}
 \label{sec:metric_quality}
 % ----------------------------------------------------------------
 
@@ -172,15 +174,15 @@ The metric is \textbf{Best Accuracy (BestAcc)}, representing the highest global 
 \label{sec:metric_fairness}
 % ----------------------------------------------------------------
 
-The primary metric is \textbf{Jain's Fairness Index (JFI)}, computed over the cumulative per-client selection counts:
+The primary metric is \textbf{Jain's Fairness Index (JFI)}, computed over the cumulative per-client selection counts.
 \begin{equation}
     \text{JFI} = \frac{\left(\sum_{i=1}^{N} x_i\right)^2}{N \cdot \sum_{i=1}^{N} x_i^2},
     \label{eq:jfi}
 \end{equation}
-where $x_i$ is the number of rounds in which client $i$ was selected. A value of 1 indicates perfectly uniform participation, whereas a value below 1 reflects the concentration of selection among a subset of clients. JFI is read primarily at RTA, where the target accuracy reached, and also at $R_{\max}$ as a supporting value that shows where participation settles once the full budget is used.
+where $x_i$ is the number of rounds in which client $i$ was selected. A value of 1 indicates perfectly uniform participation, whereas a value below 1 reflects the concentration of selection among a subset of clients. JFI is read primarily at RTA, the round at which the target accuracy is reached, and also at $R_{\max}$ as a supporting value that shows where participation settles once the full budget is used.
 
 
-Two supporting metrics describe the underlying participation patterns: the cumulative exploration ratio (the fraction of unique clients selected at least once) and the never-selected count (the number of clients not selected at all by RTA).
+Two supporting metrics describe the underlying participation patterns, namely the cumulative exploration ratio (the fraction of unique clients selected at least once) and the never-selected count (the number of clients not selected at all by RTA).
 
 \begin{table}[h]
 \centering
@@ -199,7 +201,7 @@ JFI, never selected & read primarily at RTA, also at $R_{\max}$ \\
 \end{table}
 
 %-----------------------------------------------------------------------------%
-\section{Specification}
+\section{Hardware and Software Specification}
 \label{sec:specification}
 %-----------------------------------------------------------------------------%
 
