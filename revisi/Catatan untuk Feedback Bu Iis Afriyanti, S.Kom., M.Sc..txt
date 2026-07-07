@@ -1,0 +1,9 @@
+Terima kasih banyak atas feedback dan masukannya, Bu.
+Berikut merupakan catatan perubahan pada berkas skripsi yang sudah direvisi.
+
+1. Penambahan dimensi Accuracy pada judul sudah dilakukan. Judul kini secara eksplisit menyebut keempat dimensi evaluasi, yaitu Accuracy, Efficiency, Straggler Mitigation, dan Fairness.
+
+2. Terkait pemetaan dari dimensi yang disebut pada judul (Accuracy, Efficiency, Straggler Mitigation, dan Fairness) ke metrik evaluasi yang digunakan, pemetaan ini sudah ditambahkan pada beberapa bagian agar konsisten dari awal hingga kesimpulan.
+  - Bab 3 section 3.7 (Evaluation Metrics): ditambahkan tabel yang memetakan setiap dimensi ke metrik primer dan metrik pendukungnya. Accuracy dipetakan ke BestAcc, Efficiency ke TTA (wall-clock) dan RTA (round), Straggler Mitigation ke StragOH (dengan MCD sebagai pendukung), dan Fairness ke JFI.
+  - Bab 5 section 5.4 (Answers to the Research Questions): jawaban RQ1 dibacakan per dimensi mengikuti pemetaan pada tabel di section 3.7.
+  - Bab 6 (Kesimpulan) section 6.1 (Conclusion): rekap pemetaan dimensi ke metrik juga ditambahkan, termasuk penegasan bahwa Straggler Mitigation dibaca melalui MCD dan StragOH yang mendekomposisi TTA.

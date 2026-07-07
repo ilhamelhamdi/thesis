@@ -1,0 +1,16 @@
+Terima kasih banyak atas feedback dan masukannya, Pak.
+Berikut merupakan catatan perubahan pada berkas skripsi yang sudah direvisi.
+
+1. Terkait alasan pemilihan nilai m = 6 untuk jumlah tier pada TiFL, penjelasannya sudah ditambahkan pada Bab 4 section 4.4.3 (TiFL). Pemilihan m = 6 didasarkan pada batasan yang dinyatakan oleh paper TiFL sendiri, yaitu m << N dan setiap tier harus memuat client yang cukup lebih banyak dari K. Dengan N = 300 dan K = 30, m = 6 menempatkan sekitar 50 client per tier (di atas 30 client yang ditarik setiap round) sekaligus menjaga setiap tier tetap sempit secara latency. Dijelaskan pula dua gaya tarik yang menyeimbangkan nilai m, yaitu m yang lebih besar mempersempit rentang latency tiap tier, sedangkan m yang lebih kecil menjaga ukuran tier tetap aman untuk pengambilan K client.
+
+2. Terkait penjelasan rumus-rumus dan komponen di dalamnya, saya telah melengkapi penjelasan prosedur end-to-end dan notasi rumus dari masing-masing strategi, termasuk skoring Oort.
+  - Modifikasi 2.4.1.1 (FedCS) dengan menambahkan end-to-end protocol dan penjelasan setiap notasi komponen waktu yang digunakan pada FedCS.
+  - Modifikasi 2.4.1.2 (TiFL) dengan menambahkan end-to-end protocol dan algoritma profiling & tiering pada TiFL.
+  - Modifikasi 2.4.1.3 (Oort) dengan melengkapi penjelasan setiap notasi pada rumus skoring Oort serta perbaikan notasi rumus Oort.
+  - Selain itu, rumus update/aggregation weights di server juga ditambahkan, yaitu FedAvg untuk FL standar pada section 2.1 (Federated Learning) dan agregasi untuk Federated LoRA pada section 2.3 (Federated Fine-Tuning with LoRA).
+
+3. Terkait penjelasan parameter, penjelasan parameter masing-masing strategi sudah dibahas pada Bab 3 dan Bab 4. Bab 3 menjelaskan parameter protokol federated learning yang berlaku untuk seluruh strategi (N = 300, K = 30, jumlah round, dan target accuracy). Bab 4 section 4.4 menjelaskan parameter spesifik tiap strategi beserta alasannya, yaitu deadline T_round pada FedCS (section 4.4.2), jumlah tier m, profiling round R_prof, dan interval update probabilitas I pada TiFL (section 4.4.3), serta exploration fraction epsilon beserta decay-nya, straggler penalty, dan pacer window pada Oort (section 4.4.4).
+
+4. Terkait perbaikan judul agar lebih spesifik, dimensi Accuracy sudah ditambahkan pada judul. Judul kini secara eksplisit menyebut keempat dimensi evaluasi, yaitu Accuracy, Efficiency, Straggler Mitigation, dan Fairness.
+
+5. Terkait penambahan metrik evaluasi pada bagian kesimpulan, pemetaan dimensi (Accuracy, Efficiency, Straggler Mitigation, dan Fairness) ke metrik evaluasi sudah ditambahkan pada Bab 6 section 6.1 (Conclusion), dengan rekap yang konsisten terhadap tabel pemetaan pada Bab 3 section 3.7 (Evaluation Metrics) dan jawaban research question pada Bab 5 section 5.4. Accuracy dibaca dari BestAcc, Efficiency dari TTA dan RTA, Straggler Mitigation dari StragOH dan MCD, serta Fairness dari JFI.
