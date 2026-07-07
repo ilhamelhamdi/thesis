@@ -73,7 +73,7 @@ The learning-rate schedule is a possible confound for the convergence-timing ana
 
 The benchmark task is Multi-Genre Natural Language Inference (MNLI) \citep{MNLI}, a three-class sentence-pair classification task from the GLUE benchmark \citep{GLUE}. Given a premise and a hypothesis, the model predicts one of three labels, namely entailment, neutral, and contradiction. MNLI has 392,702 training examples and 9,815 matched validation examples. The validation split is held centrally at the server and is used for all global model evaluations throughout training.
 
-MNLI is selected for two reasons. Its three-class label structure produces stronger label concentration under Dirichlet partitioning than a binary task, which makes the non-IID conditions more meaningful for testing how strategies respond to statistical heterogeneity. Its large training set also ensures that each of the 300 clients receives a partition large enough for stable single-epoch training, even under strong non-IID at $\alpha = 0.5$.
+MNLI is selected for two reasons. Its three-class label structure produces stronger label concentration under Dirichlet partitioning than a binary task, which makes the non-IID conditions more meaningful for testing how strategies respond to statistical heterogeneity. Its large training set also keeps the median partition near 1{,}300 examples across the 300 clients, although under strong non-IID at $\alpha = 0.5$ the smallest clients hold only a few dozen examples.
 
 % ----------------------------------------------------------------
 \subsection{Model and LoRA Configuration}

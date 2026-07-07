@@ -360,7 +360,7 @@ Oort further strengthens robustness against outlier clients through two mechanis
 
 \textbf{Mechanisms under evaluation:} 
 \begin{itemize}
-    \item (\textbf{M1}) High statistical-utility clients improve gradient quality. Oort claims $1.3\times$--$14.1\times$ fewer rounds than random to reach target accuracy and 6.6\%--9.8\% higher final accuracy on image and language benchmarks \citep{Oort}.
+    \item (\textbf{M1}) High statistical-utility clients improve gradient quality. Oort claims a $1.2\times$--$14.1\times$ improvement in time-to-accuracy over random selection and a $1.3\%$--$9.8\%$ higher final accuracy on image and language benchmarks \citep{Oort}.
     \item (\textbf{M2}) The system penalty reduces per-round duration by discounting slow clients' utility scores. Oort achieves comparable speedup from both statistical and system optimizations, as shown in Figure 10 of \citet{Oort}.
 \end{itemize}
   
@@ -437,7 +437,7 @@ Sync-FL survey \citep{SyncFLSurvey2021} & Standard FL & --- & No & Taxonomy of s
 
 Work on Federated LoRA has focused on aggregation and rank, not on client selection. The methods improve how adapters are combined or how rank is shared across clients. FFA-LoRA \citep{FFALoRA} freezes the $A$ matrices and trains only $B$ to remove the inexactness of averaging both. HetLoRA \citep{HetLoRA} supports heterogeneous ranks across clients. A Federated LoRA survey \citep{FedLoRASurvey2025} groups this line of work around aggregation correctness, rank heterogeneity, and initialization, and does not cover selection. These methods, and others in the same line such as FedSA-LoRA \citep{FedSALoRA} and FlexLoRA \citep{FlexLoRA}, all draw clients by uniform random sampling. Selection itself is left unexamined.
 
-A few Federated LoRA works touch on selection, but none benchmarks established strategies. LoRaC-GA \citep{LoRaCGA} optimizes how many clients to select per round under a bandwidth budget, not which clients. Adaptive Federated LoRA \citep{AdaptiveFedLoRA2025} jointly optimizes sampling probabilities, bandwidth, and rank, without comparing against established selection strategies and without evaluating fairness. An attention-head-pruning approach \citep{AttnHeadPEFT2025} selects via loss differentials on T5-small, also without evaluating fairness.
+A few Federated LoRA works touch on selection, but none takes the established strategies as its object of study. LoRaC-GA \citep{LoRaCGA} optimizes client participation per round under a bandwidth budget and compares against TiFL and Oort only as baselines for its own method, without FedCS and without measuring fairness. Adaptive Federated LoRA \citep{AdaptiveFedLoRA2025} jointly optimizes sampling probabilities, bandwidth, and rank, without comparing against established selection strategies and without evaluating fairness. An attention-head-pruning approach \citep{AttnHeadPEFT2025} selects via loss differentials on T5-small, also without evaluating fairness.
 
 Comparative evaluation of selection strategies has instead been done in standard FL. The survey of synchronous FL \citep{SyncFLSurvey2021} groups FedCS, TiFL, and Oort by whether they act on system utility, statistical utility, or both, which is the same axis this study uses. MDA \citep{MDA2022} evaluates FedCS and TiFL under client-availability heterogeneity and reports that FedCS, by excluding many clients for speed, can lower accuracy under non-IID data. These evaluations are confined to standard FL with full model updates.
 
